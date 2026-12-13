@@ -42,18 +42,22 @@
   #preview-iframe { width: 100%; height: 140px; border: 1px solid #d1d5db; margin-top: 10px; display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* MODO KINDLE E MODAL INTERATIVO */
+  /* MODO KINDLE DEITADO EXATO QUE FUNCIONOU ANTES */
   body.kindle-active { background: #fff; color: #000; }
-  #kindle-mode { display: none; width: 100vw; height: 100vh; position: relative; background: #fff; overflow: hidden; }
+  #kindle-mode { display: none; background: #fff; overflow: hidden; }
   body.kindle-active #pc-mode { display: none; }
-  body.kindle-active #kindle-mode { display: block; }
+  body.kindle-active #kindle-mode {
+    display: block; width: 100vh; height: 100vw; position: fixed; top: 0; left: 100vw;
+    transform: rotate(90deg); -webkit-transform: rotate(90deg);
+    transform-origin: top left; -webkit-transform-origin: top left;
+  }
   #kindle-screen { width: 800px; height: 600px; position: relative; transform-origin: top left; -webkit-transform-origin: top left; }
   #kindle-screen .widget { border: none !important; background: transparent !important; cursor: pointer; }
   #kindle-screen .resize-handle { display: none !important; }
   #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); -webkit-transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 80%; max-width: 480px; }
   #pairing-code { font-size: 52px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
-  #custom-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 9999; align-items: center; justify-content: center; }
-  .modal-box { background: #fff; border: 3px solid #000; border-radius: 8px; padding: 24px; width: 80%; max-width: 420px; text-align: center; }
+  #custom-modal { display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.45); z-index: 9999; align-items: center; justify-content: center; }
+  .modal-box { background: #fff; border: 3px solid #000; border-radius: 8px; padding: 24px; width: 75%; max-width: 420px; text-align: center; }
   .modal-msg { font-size: 20px; font-weight: bold; margin-bottom: 18px; color: #000; }
   .modal-close { padding: 10px 24px; border: 2px solid #000; background: #000; color: #fff; font-size: 15px; border-radius: 6px; }
 </style>
@@ -61,13 +65,6 @@
 <body>
 
 <div id="loader"><div class="loader-card"><div class="spinner"></div><div id="loader-text">Carregando...</div><iframe id="preview-iframe"></iframe></div></div>
-
-<div id="custom-modal" onclick="closeModal()">
-  <div class="modal-box" onclick="event.stopPropagation()">
-    <div id="modal-msg-text" class="modal-msg"></div>
-    <button class="modal-close" onclick="closeModal()">Fechar</button>
-  </div>
-</div>
 
 <div id="pc-mode">
   <header class="topbar">
@@ -120,6 +117,12 @@
     <p id="pairing-status">Aguardando envio...</p>
   </div>
   <div id="kindle-screen"></div>
+  <div id="custom-modal" onclick="closeModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div id="modal-msg-text" class="modal-msg"></div>
+      <button class="modal-close" onclick="closeModal()">Fechar</button>
+    </div>
+  </div>
 </div>
 <script>
   var p1 = "https://", p2 = "kindlestudio.", p3 = "nu-nbc.", p4 = "workers.dev";
@@ -185,7 +188,7 @@
       createWidget('web', c.toDataURL('image/jpeg', 0.7), x, y, 420, '');
       ifr.style.display = 'none'; ifr.src = 'about:blank'; hideLoader();
     };
-    img.onerror = function() { ifr.style.display = 'none'; hideLoader(); showCustomModal("Erro ao capturar site."); };
+    img.onerror = function() { ifr.style.display = 'none'; hideLoader(); alert("Erro ao capturar site."); };
     img.src = "https://image." + "thum.io/get/width/700/crop/520/noanimate/" + url;
   }
 
@@ -331,49 +334,16 @@
   }
 
   function drawOnKindle(els) {
-    var w = window.innerWidth;
-    var h = window.innerHeight;
-
-    // Libera html e body para aceitar rotação no motor do Kindle
-    document.documentElement.style.overflow = 'visible';
-    document.body.style.overflow = 'visible';
-    document.body.style.position = 'absolute';
-    document.body.style.top = '0px';
-    document.body.style.left = w + 'px';
-    document.body.style.width = h + 'px';
-    document.body.style.height = w + 'px';
-    document.body.style.margin = '0';
-    document.body.style.transformOrigin = '0 0';
-    document.body.style.webkitTransformOrigin = '0 0';
-    document.body.style.transform = 'rotate(90deg)';
-    document.body.style.webkitTransform = 'rotate(90deg)';
-
-    var mode = document.getElementById('kindle-mode');
-    mode.style.position = 'relative';
-    mode.style.width = '100%';
-    mode.style.height = '100%';
-    mode.style.overflow = 'visible';
-
     var sc = document.getElementById('kindle-screen');
-    sc.style.position = 'relative';
-    sc.style.width = '800px';
-    sc.style.height = '600px';
-    sc.style.transformOrigin = '0 0';
-    sc.style.webkitTransformOrigin = '0 0';
-    
-    // Ajusta proporcionalmente ao tamanho deitado (h x w)
-    var scale = Math.min(h / 800, w / 600);
-    sc.style.transform = 'scale(' + scale + ')';
-    sc.style.webkitTransform = 'scale(' + scale + ')';
-
+    var scale = Math.min(window.innerHeight / 800, window.innerWidth / 600);
+    sc.style.position = 'relative'; sc.style.width = '800px'; sc.style.height = '600px';
+    sc.style.transformOrigin = 'top left'; sc.style.webkitTransformOrigin = 'top left';
+    sc.style.transform = 'scale(' + scale + ')'; sc.style.webkitTransform = 'scale(' + scale + ')';
     sc.innerHTML = '';
     for (var i = 0; i < els.length; i++) {
       sc.appendChild(buildWidgetDOM(els[i], false));
     }
   }
-
-
-
 
   function sendDirectToKindle() {
     var pin = prompt("Digite o código de 6 dígitos que aparece no Kindle:");
@@ -384,15 +354,17 @@
     xhr.onreadystatechange = function() {
       if (xhr.readyState === 4) {
         hideLoader();
-        if (xhr.status === 200) showCustomModal("Enviado! O Kindle recebeu e apagou os dados.");
-        else showCustomModal("Erro ao enviar: " + xhr.status);
+        if (xhr.status === 200) alert("Enviado! O Kindle recebeu e apagou os dados.");
+        else alert("Erro ao enviar: " + xhr.status);
       }
     };
     xhr.send(JSON.stringify({ elements: elements }));
   }
 
   function formatHoraBR(n) {
-    return n.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    var hh = ('0' + n.getHours()).slice(-2);
+    var mm = ('0' + n.getMinutes()).slice(-2);
+    return hh + ':' + mm;
   }
 
   function parseVars(t) {
