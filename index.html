@@ -14,8 +14,8 @@
   .page-bar { display: flex; align-items: center; gap: 6px; background: #f3f4f6; padding: 4px 8px; border-radius: 8px; border: 1px solid #d1d5db; }
   .page-tab { padding: 4px 10px; border-radius: 5px; font-size: 12px; font-weight: bold; border: none; background: transparent; color: #4b5563; cursor: pointer; }
   .page-tab.active { background: #10b981; color: #fff; }
-  .top-actions { display: flex; gap: 8px; }
-  button { padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid #d1d5db; background: #fff; color: #374151; }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  button, .btn-file { padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid #d1d5db; background: #fff; color: #374151; display: inline-block; }
   .btn-primary { background: #10b981; color: #fff; border: none; }
   .btn-danger { background: #fee2e2; color: #b91c1c; border: none; width: 100%; margin-top: 8px; }
   .main-layout { display: flex; flex: 1; height: calc(100vh - 54px); }
@@ -44,14 +44,12 @@
   #preview-iframe { width: 100%; height: 140px; border: 1px solid #d1d5db; margin-top: 10px; display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* CAIXAS DE DIÁLOGO HTML NATIVAS */
   .overlay-dialog { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 10000; align-items: center; justify-content: center; }
   .dialog-card { background: #fff; border: 3px solid #000; border-radius: 8px; padding: 22px; width: 90%; max-width: 380px; text-align: center; }
   .dialog-title { font-size: 16px; font-weight: bold; margin-bottom: 12px; color: #000; }
   .dialog-input { width: 100%; padding: 10px; border: 2px solid #000; border-radius: 6px; font-size: 16px; margin-bottom: 14px; text-align: center; }
   .dialog-btns { display: flex; gap: 8px; justify-content: center; }
 
-  /* MODO KINDLE DEITADO */
   body.kindle-active { background: #fff; color: #000; }
   #kindle-mode { display: none; background: #fff; overflow: hidden; }
   body.kindle-active #pc-mode { display: none; }
@@ -92,13 +90,9 @@
     <div class="page-bar" id="page-tabs"></div>
     <div class="top-actions">
       <button onclick="downloadKsFile()">💾 Baixar .ks</button>
-      <label style="padding:8px 14px; border-radius:6px; font-size:13px; font-weight:bold; cursor:pointer; border:1px solid #d1d5db; background:#fff; color:#374151;">
-        📂 Abrir .ks
-        <input type="file" accept=".ks,.json" hidden onchange="uploadKsFile(event)">
-      </label>
+      <label class="btn-file">📂 Abrir .ks<input type="file" accept=".ks,.json" hidden onchange="uploadKsFile(event)"></label>
       <button onclick="clearCurrentPage()">Limpar Página</button>
       <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
-    </div>
     </div>
   </header>
   <div class="main-layout">
@@ -174,57 +168,12 @@
   var currentPage = 0;
   var selectedId = null, dragType = null, isDraggingCard = false, activeTimer = null, clockTimer = null, kindlePages = [];
 
-  function loadSavedProject() {
-    try { localStorage.removeItem('kindle_hmi_backup'); } catch (e) {}
-    try {
-      var params = new URLSearchParams(window.location.search);
-      var urlData = params.get('p');
-      if (urlData) {
-        var decoded = JSON.parse(decodeURIComponent(escape(atob(urlData))));
-        if (decoded && decoded.length > 0) {
-          pages = decoded;
-        }
-      }
-    } catch (e) {}
-  }
-
-  function autoSaveProject() {
-    try {
-      if (pages.length === 1 && pages[0].elements.length === 0) {
-        if (window.location.search.indexOf('p=') > -1 && window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', window.location.pathname);
-        }
-        return;
-      }
-      var lightPages = [];
-      for (var i = 0; i < pages.length; i++) {
-        var cleanEls = [];
-        for (var j = 0; j < pages[i].elements.length; j++) {
-          var el = pages[i].elements[j];
-          var copy = {
-            id: el.id, type: el.type, content: el.content,
-            action: el.action, msg: el.msg, targetPage: el.targetPage,
-            x: el.x, y: el.y, size: el.size, color: el.color
-          };
-          if ((el.type === 'img' || el.type === 'web') && el.content.length > 4000) {
-            copy.content = '';
-          }
-          cleanEls.push(copy);
-        }
-        lightPages.push({ name: pages[i].name, elements: cleanEls });
-      }
-      var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(lightPages))));
-      if (encoded.length < 7500 && window.history && window.history.replaceState) {
-        window.history.replaceState(null, '', '?p=' + encoded);
-      }
-    } catch (e) {}
-  }
+  try { localStorage.removeItem('kindle_hmi_backup'); } catch (e) {}
 
   if (isKindleDevice) {
     document.body.className = 'kindle-active';
     initKindleReceiver();
   } else {
-    loadSavedProject();
     renderPageTabs();
     renderCanvas();
   }
@@ -246,7 +195,6 @@
     addBtn.innerText = '+ Página';
     addBtn.onclick = addNewPage;
     bar.appendChild(addBtn);
-    autoSaveProject();
   }
 
   function addNewPage() {
@@ -293,10 +241,7 @@
   }
 
   function endDrag() {
-    setTimeout(function() {
-      dragType = null;
-      isDraggingCard = false;
-    }, 50);
+    setTimeout(function() { dragType = null; isDraggingCard = false; }, 50);
   }
 
   function onDropCanvas(e) {
@@ -413,7 +358,6 @@
         cv.appendChild(d);
       })(els[i]);
     }
-    autoSaveProject();
   }
 
   function moveWidget(e, el) {
@@ -424,7 +368,7 @@
       el.x = Math.max(0, Math.min(780, ev.clientX - sx)); el.y = Math.max(0, Math.min(580, ev.clientY - sy));
       var dom = document.getElementById(el.id); if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; autoSaveProject(); };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function resizeWidget(e, el) {
@@ -433,7 +377,7 @@
       el.size = Math.round(Math.max(14, Math.min(780, startSize + (ev.clientX - startX))));
       document.getElementById('prop-size').value = el.size; renderCanvas();
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; autoSaveProject(); };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function openProp() {
@@ -488,49 +432,40 @@
   }
 
   function clearCurrentPage() { pages[currentPage].elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
-   function downloadKsFile() {
+  function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
+
+  function downloadKsFile() {
     openHtmlDialog("Nome do arquivo (.ks):", true, "meu-painel", function(nome) {
       if (!nome || !nome.trim()) return;
       var fileName = nome.trim().replace(/\.ks$/i, '') + '.ks';
       var blob = new Blob([JSON.stringify(pages)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
     });
   }
 
   function uploadKsFile(e) {
-    var file = e.target.files[0];
-    if (!file) return;
+    var file = e.target.files[0]; if (!file) return;
     var reader = new FileReader();
     reader.onload = function(ev) {
       try {
         var parsed = JSON.parse(ev.target.result);
         if (parsed && parsed.length > 0) {
-          pages = parsed;
-          currentPage = 0;
-          selectedId = null;
+          pages = parsed; currentPage = 0; selectedId = null;
           document.getElementById('prop-panel').style.display = 'none';
-          renderPageTabs();
-          renderCanvas();
+          renderPageTabs(); renderCanvas();
           openHtmlDialog("Projeto '" + file.name + "' carregado!", false);
         } else {
           openHtmlDialog("Arquivo .ks vazio ou inválido.", false);
         }
-      } catch (err) {
-        openHtmlDialog("Erro ao ler o arquivo .ks.", false);
-      }
+      } catch (err) { openHtmlDialog("Erro ao ler o arquivo .ks.", false); }
       e.target.value = '';
     };
     reader.readAsText(file);
   }
-
-  function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
 
   function initKindleReceiver() {
     if (activeTimer) clearInterval(activeTimer);
@@ -588,6 +523,10 @@
     openHtmlDialog("Digite o código de 6 dígitos do Kindle:", true, "", function(pin) {
       if (!pin || pin.trim().length !== 6) return;
       showLoader("Enviando páginas para o Kindle...");
+  function sendDirectToKindle() {
+    openHtmlDialog("Digite o código de 6 dígitos do Kindle:", true, "", function(pin) {
+      if (!pin || pin.trim().length !== 6) return;
+      showLoader("Enviando páginas para o Kindle...");
       var xhr = new XMLHttpRequest();
       xhr.open('POST', workerUrl + '?pin=' + pin.trim(), true);
       xhr.onreadystatechange = function() {
@@ -621,8 +560,14 @@
     return t.replace(/\{\{HORA\}\}/g, h).replace(/\{\{DATA\}\}/g, dt);
   }
 
-  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
- function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+  function showLoader(m) {
+    document.getElementById('loader-text').innerText = m;
+    document.getElementById('loader').style.display = 'flex';
+  }
+
+  function hideLoader() {
+    document.getElementById('loader').style.display = 'none';
+  }
 </script>
 </body>
 </html>
