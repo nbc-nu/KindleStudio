@@ -107,16 +107,14 @@
 <script>
   var p1 = "https://", p2 = "kindlestudio.", p3 = "nu-nbc.", p4 = "workers.dev";
   var workerUrl = p1 + p2 + p3 + p4;
+  var isDesktopPC = (!('ontouchstart' in window)) && (navigator.maxTouchPoints === 0) && (window.innerWidth >= 1024);
 
-  var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent) || window.innerWidth < 1024;
   var elements = [], selectedId = null, dragType = null, activeTimer = null;
 
-  window.onload = function() {
-    if (isMobileOrKindle) {
-      document.body.className = 'kindle-active';
-      initKindleReceiver();
-    }
-  };
+  if (!isDesktopPC) {
+    document.body.className = 'kindle-active';
+    initKindleReceiver();
+  }
 
   function startDrag(e, type) {
     dragType = type;
@@ -181,28 +179,29 @@
 
   function renderCanvas() {
     var cv = document.getElementById('canvas'); cv.innerHTML = '';
-    elements.forEach(function(el) {
-      var d = document.createElement('div');
-      d.className = 'widget' + (el.id === selectedId ? ' selected' : '');
-      d.style.left = el.x + 'px'; d.style.top = el.y + 'px'; d.id = el.id;
-      if (el.type === 'text') {
-        d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
-        d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content);
-      } else if (el.type === 'box') {
-        d.className += ' widget-box'; d.style.borderColor = el.color || '#000000';
-        d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
-      } else {
-        d.style.width = el.size + 'px';
-        var im = document.createElement('img'); im.src = el.content; d.appendChild(im);
-      }
-      var handle = document.createElement('div'); handle.className = 'resize-handle';
-      handle.onmousedown = function(e) { resizeWidget(e, el); };
-      d.appendChild(handle);
-      d.onmousedown = function(e) { moveWidget(e, el); };
-      cv.appendChild(d);
-    });
+    for (var i = 0; i < elements.length; i++) {
+      (function(el) {
+        var d = document.createElement('div');
+        d.className = 'widget' + (el.id === selectedId ? ' selected' : '');
+        d.style.left = el.x + 'px'; d.style.top = el.y + 'px'; d.id = el.id;
+        if (el.type === 'text') {
+          d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
+          d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content);
+        } else if (el.type === 'box') {
+          d.className += ' widget-box'; d.style.borderColor = el.color || '#000000';
+          d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
+        } else {
+          d.style.width = el.size + 'px';
+          var im = document.createElement('img'); im.src = el.content; d.appendChild(im);
+        }
+        var handle = document.createElement('div'); handle.className = 'resize-handle';
+        handle.onmousedown = function(e) { resizeWidget(e, el); };
+        d.appendChild(handle);
+        d.onmousedown = function(e) { moveWidget(e, el); };
+        cv.appendChild(d);
+      })(elements[i]);
+    }
   }
-
   function moveWidget(e, el) {
     if (e.target.className === 'resize-handle') return;
     e.stopPropagation(); selectedId = el.id; renderCanvas(); openProp();
@@ -224,7 +223,9 @@
   }
 
   function openProp() {
-    var el = elements.find(function(i) { return i.id === selectedId; }); if (!el) return;
+    var el = null;
+    for (var i = 0; i < elements.length; i++) { if (elements[i].id === selectedId) el = elements[i]; }
+    if (!el) return;
     document.getElementById('prop-panel').style.display = 'flex';
     document.getElementById('prop-content').value = el.type === 'text' ? el.content : 'Site / Imagem';
     document.getElementById('prop-size').value = el.size;
@@ -232,13 +233,20 @@
   }
 
   function updateSelected() {
-    var el = elements.find(function(i) { return i.id === selectedId; }); if (!el) return;
+    var el = null;
+    for (var i = 0; i < elements.length; i++) { if (elements[i].id === selectedId) el = elements[i]; }
+    if (!el) return;
     if (el.type === 'text') el.content = document.getElementById('prop-content').value;
     el.size = parseInt(document.getElementById('prop-size').value) || el.size;
     el.color = document.getElementById('prop-color').value; renderCanvas();
   }
 
-  function deleteSelected() { elements = elements.filter(function(i) { return i.id !== selectedId; }); selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function deleteSelected() {
+    var next = [];
+    for (var i = 0; i < elements.length; i++) { if (elements[i].id !== selectedId) next.push(elements[i]); }
+    elements = next; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas();
+  }
+
   function clearCanvas() { elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
   function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
 
@@ -246,7 +254,7 @@
     if (activeTimer) clearInterval(activeTimer);
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
     document.getElementById('pairing-code').innerText = pin;
-    document.getElementById('pairing-status').innerText = 'Conectando...';
+    document.getElementById('pairing-status').innerText = 'Aguardando envio do PC...';
 
     activeTimer = setInterval(function() {
       var xhr = new XMLHttpRequest();
@@ -254,7 +262,7 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           if (xhr.status === 204) {
-            document.getElementById('pairing-status').innerText = 'Aguardando envio do PC... (' + new Date().toLocaleTimeString() + ')';
+            document.getElementById('pairing-status').innerText = 'Aguardando envio... (' + new Date().toLocaleTimeString() + ')';
           } else if (xhr.status === 200 && xhr.responseText) {
             try {
               var payload = JSON.parse(xhr.responseText);
@@ -263,11 +271,9 @@
                 document.getElementById('pairing-box').style.display = 'none';
                 drawOnKindle(payload.elements);
               }
-            } catch (e) {
-              document.getElementById('pairing-status').innerText = 'Erro ao ler dados';
-            }
+            } catch (e) { document.getElementById('pairing-status').innerText = 'Erro JSON'; }
           } else {
-            document.getElementById('pairing-status').innerText = 'Status rede: ' + xhr.status;
+            document.getElementById('pairing-status').innerText = 'Status: ' + xhr.status;
           }
         }
       };
@@ -312,16 +318,9 @@
     var dt = ('0' + n.getDate()).slice(-2) + '/' + ('0' + (n.getMonth() + 1)).slice(-2) + '/' + n.getFullYear();
     return t.replace('{{HORA}}', h).replace('{{DATA}}', dt);
   }
-  }
 
-  function showLoader(m) {
-    document.getElementById('loader-text').innerText = m;
-    document.getElementById('loader').style.display = 'flex';
-  }
-
-  function hideLoader() {
-    document.getElementById('loader').style.display = 'none';
-  }
+  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
+  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
 </script>
 </body>
 </html>
