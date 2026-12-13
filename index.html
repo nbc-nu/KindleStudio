@@ -39,16 +39,29 @@
   .spinner { width: 32px; height: 32px; border: 3px solid #e5e7eb; border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
   #preview-iframe { width: 100%; height: 140px; border: 1px solid #e5e7eb; margin-top: 10px; display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* MODO KINDLE DEITADO (90 GRAUS AUTOMÁTICO) */
   body.kindle-active { background: #fff; color: #000; }
-  #kindle-mode { display: none; width: 100vw; height: 100vh; position: relative; background: #fff; }
+  #kindle-mode { display: none; width: 100vw; height: 100vh; position: relative; background: #fff; overflow: hidden; }
   body.kindle-active #pc-mode { display: none; }
   body.kindle-active #kindle-mode { display: block; }
-  #kindle-screen { width: 100%; height: 100%; position: relative; }
+  
+  @media screen and (orientation: portrait) {
+    body.kindle-active #kindle-mode {
+      width: 100vh; height: 100vw;
+      position: fixed; top: 0; left: 100vw;
+      transform: rotate(90deg);
+      -webkit-transform: rotate(90deg);
+      transform-origin: top left;
+      -webkit-transform-origin: top left;
+    }
+  }
+
+  #kindle-screen { width: 800px; height: 600px; position: relative; transform-origin: top left; -webkit-transform-origin: top left; }
   #kindle-screen .widget { border: none !important; background: transparent !important; }
   #kindle-screen .resize-handle { display: none !important; }
-  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 85%; max-width: 500px; }
+  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); -webkit-transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 80%; max-width: 480px; }
   #pairing-code { font-size: 52px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
-  #back-editor-btn { position: fixed; bottom: 12px; right: 12px; z-index: 999; opacity: 0.6; }
 </style>
 </head>
 <body>
@@ -60,7 +73,6 @@
     <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Deitado</span></div>
     <div class="top-actions">
       <button onclick="clearCanvas()">Limpar</button>
-      <button onclick="activateKindleMode()">👁 Modo Kindle</button>
       <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
     </div>
   </header>
@@ -99,10 +111,9 @@
     <p id="pairing-status">Aguardando envio...</p>
   </div>
   <div id="kindle-screen"></div>
-  <button id="back-editor-btn" onclick="location.href=location.pathname">Voltar ao Editor</button>
 </div>
 <script>
-  var workerUrl = "https://kindlestudio.nu-nbc.workers.dev/";
+  var workerUrl = "SUA_URL_DO_CLOUDFLARE_WORKER";
 
   var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent)
                          || window.innerWidth < 1024
@@ -111,13 +122,11 @@
   var elements = [], selectedId = null, dragType = null, activeTimer = null;
 
   window.onload = function() {
-    if (isMobileOrKindle) activateKindleMode();
+    if (isMobileOrKindle) {
+      document.body.className = 'kindle-active';
+      initKindleReceiver();
+    }
   };
-
-  function activateKindleMode() {
-    document.body.className = 'kindle-active';
-    initKindleReceiver();
-  }
 
   function onDropCanvas(e) {
     e.preventDefault();
@@ -319,6 +328,13 @@
 
   function drawOnKindle(els) {
     var sc = document.getElementById('kindle-screen');
+    // Ajusta automaticamente a escala da folha 800x600 para caber na tela deitada do Kindle
+    var landW = Math.max(window.innerWidth, window.innerHeight);
+    var landH = Math.min(window.innerWidth, window.innerHeight);
+    var scale = Math.min(landW / 800, landH / 600);
+    sc.style.transform = 'scale(' + scale + ')';
+    sc.style.webkitTransform = 'scale(' + scale + ')';
+
     sc.innerHTML = '';
     for (var i = 0; i < els.length; i++) {
       var el = els[i], d = document.createElement('div');
@@ -361,8 +377,16 @@
     return t.replace('{{HORA}}', h).replace('{{DATA}}', dt);
   }
 
-  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
-  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+  }
+
+  function showLoader(m) {
+    document.getElementById('loader-text').innerText = m;
+    document.getElementById('loader').style.display = 'flex';
+  }
+
+  function hideLoader() {
+    document.getElementById('loader').style.display = 'none';
+  }
 </script>
 </body>
 </html>
