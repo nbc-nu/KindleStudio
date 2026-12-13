@@ -22,7 +22,7 @@
   .sidebar { width: 275px; background: #fff; border-right: 1px solid #d1d5db; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
   .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; color: #6b7280; }
   .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .drag-card { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .drag-card { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: bold; cursor: grab; }
   .drag-card:hover { border-color: #10b981; background: #ecfdf5; }
   .drag-card span:first-child { font-size: 18px; }
   .prop-box { border-top: 1px solid #d1d5db; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -99,13 +99,13 @@
     <aside class="sidebar">
       <div class="section-title">Arraste ou clique para inserir objeto</div>
       <div class="palette-grid">
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'text')" onclick="insertItem('text',100,100)"><span>T</span><span>Texto</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" onclick="insertItem('hora',100,100)"><span>🕒</span><span>{{HORA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" onclick="insertItem('data',100,160)"><span>📅</span><span>{{DATA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" onclick="insertItem('btn',120,220)"><span>🔘</span><span>Botão Ação</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hr')" onclick="insertItem('hr',80,200)"><span>➖</span><span>Linha &lt;hr&gt;</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'box')" onclick="insertItem('box',140,140)"><span>⬜</span><span>Moldura</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" onclick="insertItem('web',120,120)"><span>🌐</span><span>Site / Iframe</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'text')" ondragend="endDrag()" onclick="clickInsert('text',100,100)"><span>T</span><span>Texto</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" ondragend="endDrag()" onclick="clickInsert('hora',100,100)"><span>🕒</span><span>{{HORA}}</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" ondragend="endDrag()" onclick="clickInsert('data',100,160)"><span>📅</span><span>{{DATA}}</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" ondragend="endDrag()" onclick="clickInsert('btn',120,220)"><span>🔘</span><span>Botão Ação</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hr')" ondragend="endDrag()" onclick="clickInsert('hr',80,200)"><span>➖</span><span>Linha &lt;hr&gt;</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'box')" ondragend="endDrag()" onclick="clickInsert('box',140,140)"><span>⬜</span><span>Moldura</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" ondragend="endDrag()" onclick="clickInsert('web',120,120)"><span>🌐</span><span>Site / Iframe</span></div>
         <label class="drag-card"><span>🖼️</span><span>Subir Foto</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
       </div>
       <div id="prop-panel" class="prop-box" style="display:none;">
@@ -162,21 +162,17 @@
   var p1 = "https://", p2 = "kindlestudio.", p3 = "nu-nbc.", p4 = "workers.dev";
   var workerUrl = p1 + p2 + p3 + p4;
 
-  // Detecção corrigida: só ativa modo Kindle se for User-Agent mobile/Kindle ou tela estreita (< 900px)
   var isKindleDevice = /Kindle|Silk|KF|Android|iPhone|iPad|Mobile|Linux arm/i.test(navigator.userAgent) || window.innerWidth < 900;
 
   var pages = [ { name: 'Página 1', elements: [] } ];
   var currentPage = 0;
-  var selectedId = null, dragType = null, activeTimer = null, clockTimer = null, kindlePages = [];
+  var selectedId = null, dragType = null, isDraggingCard = false, activeTimer = null, clockTimer = null, kindlePages = [];
 
   function loadSavedProject() {
-    // Limpa qualquer lixo antigo que tenha ficado salvo no navegador
     try { localStorage.removeItem('kindle_hmi_backup'); } catch (e) {}
-
     try {
       var params = new URLSearchParams(window.location.search);
       var urlData = params.get('p');
-
       if (urlData) {
         var decoded = JSON.parse(decodeURIComponent(escape(atob(urlData))));
         if (decoded && decoded.length > 0) {
@@ -194,7 +190,6 @@
         }
         return;
       }
-
       var lightPages = [];
       for (var i = 0; i < pages.length; i++) {
         var cleanEls = [];
@@ -212,7 +207,6 @@
         }
         lightPages.push({ name: pages[i].name, elements: cleanEls });
       }
-
       var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(lightPages))));
       if (encoded.length < 7500 && window.history && window.history.replaceState) {
         window.history.replaceState(null, '', '?p=' + encoded);
@@ -220,8 +214,6 @@
     } catch (e) {}
   }
 
-
- 
   if (isKindleDevice) {
     document.body.className = 'kindle-active';
     initKindleReceiver();
@@ -230,7 +222,7 @@
     renderPageTabs();
     renderCanvas();
   }
- 
+
   function renderPageTabs() {
     var bar = document.getElementById('page-tabs');
     bar.innerHTML = '';
@@ -241,7 +233,6 @@
         b.innerText = pages[idx].name;
         b.onclick = function() { switchPage(idx); };
         bar.appendChild(b);
-         autoSaveProject();
       })(i);
     }
     var addBtn = document.createElement('button');
@@ -249,6 +240,7 @@
     addBtn.innerText = '+ Página';
     addBtn.onclick = addNewPage;
     bar.appendChild(addBtn);
+    autoSaveProject();
   }
 
   function addNewPage() {
@@ -288,12 +280,17 @@
   function showCustomModal(msg) { document.getElementById('modal-msg-text').innerText = parseVars(msg); document.getElementById('custom-modal').style.display = 'block'; }
   function closeModal() { document.getElementById('custom-modal').style.display = 'none'; }
 
-  var wasDragged = false;
-
   function startDrag(e, type) {
     dragType = type;
-    wasDragged = true;
+    isDraggingCard = true;
     if (e.dataTransfer) e.dataTransfer.setData('text/plain', type);
+  }
+
+  function endDrag() {
+    setTimeout(function() {
+      dragType = null;
+      isDraggingCard = false;
+    }, 50);
   }
 
   function onDropCanvas(e) {
@@ -303,14 +300,10 @@
     var r = document.getElementById('canvas').getBoundingClientRect();
     spawnWidget(type, Math.max(0, Math.round(e.clientX - r.left)), Math.max(0, Math.round(e.clientY - r.top)));
     dragType = null;
-    setTimeout(function() { wasDragged = false; }, 150);
   }
 
-  function insertItem(type, x, y) {
-    if (wasDragged) {
-      wasDragged = false;
-      return;
-    }
+  function clickInsert(type, x, y) {
+    if (isDraggingCard) return;
     spawnWidget(type, x, y);
   }
 
@@ -324,6 +317,11 @@
     else if (type === 'web') captureWebSite(x, y);
   }
 
+  function createWidget(type, content, x, y, size) {
+    var id = 'el_' + Date.now();
+    getElements().push({ id: id, type: type, content: content, action: 'msg', msg: 'Aviso na tela!', targetPage: 0, x: x, y: y, size: size, color: '#000000' });
+    selectedId = id; renderCanvas(); openProp();
+  }
 
   function captureWebSite(x, y) {
     openHtmlDialog("Cole a URL do site:", true, "https://wttr.in", function(url) {
@@ -368,7 +366,6 @@
       d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
       d.style.color = col; d.setAttribute('data-tpl', el.content); d.innerText = parseVars(el.content);
     } else if (el.type === 'btn') {
-      // No PC cria <div> para não arrastar link; no Kindle cria <a> clicável
       var b = document.createElement(isPreview ? 'div' : 'a');
       if (!isPreview) {
         b.href = 'javascript:void(0)';
@@ -408,9 +405,9 @@
         d.appendChild(handle);
         d.onmousedown = function(e) { moveWidget(e, el); };
         cv.appendChild(d);
-         autoSaveProject();
       })(els[i]);
     }
+    autoSaveProject();
   }
 
   function moveWidget(e, el) {
@@ -421,7 +418,7 @@
       el.x = Math.max(0, Math.min(780, ev.clientX - sx)); el.y = Math.max(0, Math.min(580, ev.clientY - sy));
       var dom = document.getElementById(el.id); if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; autoSaveProject(); };
   }
 
   function resizeWidget(e, el) {
@@ -430,7 +427,7 @@
       el.size = Math.round(Math.max(14, Math.min(780, startSize + (ev.clientX - startX))));
       document.getElementById('prop-size').value = el.size; renderCanvas();
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; autoSaveProject(); };
   }
 
   function openProp() {
@@ -499,7 +496,7 @@
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           if (xhr.status === 204) {
-            document.getElementById('pairing-status').innerText = 'Aguardando envio... (' + formatHoraBR(new Date()) + ')';
+            document.getElementById('pairing-status').innerText = 'Aguardando envio... (' + formatHoraBR() + ')';
           } else if (xhr.status === 200 && xhr.responseText) {
             try {
               var payload = JSON.parse(xhr.responseText);
@@ -556,14 +553,13 @@
     });
   }
 
-   function getDataBrasil() {
+  function getDataBrasil() {
     var agora = new Date();
-    // Converte o horário atual para UTC e subtrai 3 horas (fuso oficial de Brasília/João Pessoa)
     var utcMs = agora.getTime() + (agora.getTimezoneOffset() * 60000);
     return new Date(utcMs - (3 * 3600000));
   }
 
-  function formatHoraBR(n) {
+  function formatHoraBR() {
     var br = getDataBrasil();
     var hh = ('0' + br.getHours()).slice(-2);
     var mm = ('0' + br.getMinutes()).slice(-2);
@@ -572,27 +568,13 @@
 
   function parseVars(t) {
     var br = getDataBrasil();
-    var h = formatHoraBR(br);
+    var h = formatHoraBR();
     var dt = ('0' + br.getDate()).slice(-2) + '/' + ('0' + (br.getMonth() + 1)).slice(-2) + '/' + br.getFullYear();
     return t.replace(/\{\{HORA\}\}/g, h).replace(/\{\{DATA\}\}/g, dt);
   }
 
- 
-  function formatHoraBR(n) {
-    var hh = ('0' + n.getHours()).slice(-2);
-    var mm = ('0' + n.getMinutes()).slice(-2);
-    return hh + ':' + mm;
-  }
-
-  function parseVars(t) {
-    var n = new Date();
-    var h = formatHoraBR(n);
-    var dt = ('0' + n.getDate()).slice(-2) + '/' + ('0' + (n.getMonth() + 1)).slice(-2) + '/' + n.getFullYear();
-    return t.replace(/\{\{HORA\}\}/g, h).replace(/\{\{DATA\}\}/g, dt);
-  }
-
   function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
-  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+ function hideLoader() { document.getElementById('loader').style.display = 'none'; }
 </script>
 </body>
 </html>
