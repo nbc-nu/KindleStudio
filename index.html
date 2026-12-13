@@ -173,19 +173,12 @@
     try {
       var params = new URLSearchParams(window.location.search);
       var urlData = params.get('p');
-      var localData = localStorage.getItem('kindle_hmi_backup');
 
+      // Só carrega se existir o parâmetro ?p= na barra de endereços
       if (urlData) {
         var decoded = JSON.parse(decodeURIComponent(escape(atob(urlData))));
         if (decoded && decoded.length > 0) {
           pages = decoded;
-          return;
-        }
-      }
-      if (localData) {
-        var parsedLocal = JSON.parse(localData);
-        if (parsedLocal && parsedLocal.length > 0) {
-          pages = parsedLocal;
         }
       }
     } catch (e) {}
@@ -193,7 +186,13 @@
 
   function autoSaveProject() {
     try {
-      localStorage.setItem('kindle_hmi_backup', JSON.stringify(pages));
+      // Se a página estiver vazia (1 página sem objetos), limpa a URL
+      if (pages.length === 1 && pages[0].elements.length === 0) {
+        if (window.location.search.indexOf('?p=') > -1 && window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+        return;
+      }
 
       var lightPages = [];
       for (var i = 0; i < pages.length; i++) {
@@ -219,6 +218,7 @@
       }
     } catch (e) {}
   }
+
 
  
   if (isKindleDevice) {
