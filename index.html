@@ -3,68 +3,105 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kindle Direct Studio</title>
+<title>Kindle HMI Studio</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://unpkg.com"></script>
 </head>
 <body>
 
 <div id="loader">
-  <div class="spinner"></div>
-  <div id="loader-text">Carregando...</div>
+  <div class="loader-card">
+    <div class="spinner"></div>
+    <div id="loader-text">Carregando página...</div>
+    <iframe id="preview-iframe" sandbox="allow-same-origin allow-scripts"></iframe>
+  </div>
 </div>
 
-<!-- INTERFACE DO COMPUTADOR -->
+<!-- INTERFACE DO COMPUTADOR (TEMA CLARO + DRAG & DROP) -->
 <div id="pc-mode">
-  <div class="sidebar">
-    <h2>Kindle Direct Studio</h2>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Kindle HMI Studio</strong>
+      <span class="badge">800 × 600 Landscape</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn-ghost" onclick="clearCanvas()">Limpar Folha</button>
+      <button class="btn-ghost" onclick="window.location.href='?kindle=1'">👁 Modo Kindle</button>
+      <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
+    </div>
+  </header>
 
-    <div>
-      <label>Adicionar na Folha</label>
-      <div class="btn-group">
-        <button onclick="addText()">+ Texto / Variável</button>
-        <button onclick="addWebFrame()">+ Site (Foto)</button>
+  <div class="main-layout">
+    <!-- PALETA DE COMPONENTES (ARRASTE PARA A FOLHA) -->
+    <aside class="sidebar">
+      <div class="section-title">Arraste para a folha branca</div>
+      
+      <div class="palette-grid">
+        <div class="drag-card" draggable="true" ondragstart="onDragStartPalette(event, 'text')">
+          <span class="icon">T</span>
+          <span>Texto Livre</span>
+        </div>
+        <div class="drag-card" draggable="true" ondragstart="onDragStartPalette(event, 'hora')">
+          <span class="icon">🕒</span>
+          <span>{{HORA}}</span>
+        </div>
+        <div class="drag-card" draggable="true" ondragstart="onDragStartPalette(event, 'data')">
+          <span class="icon">📅</span>
+          <span>{{DATA}}</span>
+        </div>
+        <div class="drag-card" draggable="true" ondragstart="onDragStartPalette(event, 'web')">
+          <span class="icon">🌐</span>
+          <span>Site / Iframe</span>
+        </div>
+        <div class="drag-card" draggable="true" ondragstart="onDragStartPalette(event, 'box')">
+          <span class="icon">⬜</span>
+          <span>Moldura / Linha</span>
+        </div>
+        <label class="drag-card" style="cursor:pointer;">
+          <span class="icon">🖼️</span>
+          <span>Subir Foto</span>
+          <input type="file" accept="image/*" hidden onchange="addImage(event)">
+        </label>
       </div>
-    </div>
 
-    <div>
-      <label>Variáveis Rápidas</label>
-      <div class="btn-group">
-        <button onclick="addVar('{{HORA}}')">Hora</button>
-        <button onclick="addVar('{{DATA}}')">Data</button>
+      <!-- PROPRIEDADES DO ITEM SELECIONADO -->
+      <div id="prop-panel" class="prop-box" style="display:none;">
+        <div class="section-title">Propriedades</div>
+        <label>Conteúdo / URL</label>
+        <input type="text" id="prop-content" oninput="updateSelected()">
+        
+        <div class="row-2">
+          <div>
+            <label>Tamanho / Largura</label>
+            <input type="number" id="prop-size" oninput="updateSelected()">
+          </div>
+          <div>
+            <label>Estilo</label>
+            <select id="prop-weight" onchange="updateSelected()">
+              <option value="bold">Negrito</option>
+              <option value="normal">Normal</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-danger" onclick="deleteSelected()">Remover Elemento</button>
       </div>
-    </div>
+    </aside>
 
-    <div>
-      <label>Imagem Local (Converte p/ P&B)</label>
-      <input type="file" accept="image/*" onchange="addImage(event)">
-    </div>
-
-    <div id="prop-panel" style="display:none; border-top:1px solid #444; padding-top:10px;">
-      <label>Editar Elemento</label>
-      <input type="text" id="prop-content" placeholder="Texto ou URL" oninput="updateSelected()">
-      <div class="btn-group" style="margin-top:5px;">
-        <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
-        <button onclick="deleteSelected()" style="background:#a1260d;">Excluir</button>
-      </div>
-    </div>
-
-    <button class="upload-btn" onclick="sendDirectToKindle()">📡 ENVIAR PARA O KINDLE</button>
-    <button onclick="window.location.href='?kindle=1'" style="background:#444;">👁 Simular Tela do Kindle</button>
-  </div>
-
-  <div class="workspace">
-    <div id="canvas" onclick="deselectAll(event)"></div>
+    <!-- ÁREA DE TRABALHO COM FOLHA DEITADA -->
+    <main class="workspace" onclick="deselectAll(event)">
+      <div id="canvas" ondragover="event.preventDefault()" ondrop="onDropCanvas(event)"></div>
+    </main>
   </div>
 </div>
 
-<!-- INTERFACE DO KINDLE -->
+<!-- INTERFACE DO KINDLE (E-INK DEITADO) -->
 <div id="kindle-mode">
   <div id="pairing-box">
-    <h2>AGUARDANDO CONEXÃO</h2>
-    <p>No computador, clique em Enviar e digite o código:</p>
+    <h2>AGUARDANDO CONEXÃO DO PC</h2>
+    <p>Clique em <strong>Upload para Kindle</strong> no computador e digite:</p>
     <div id="pairing-code">...</div>
-    <p id="pairing-status" style="font-size:12px;">Gerando chave temporária...</p>
+    <p id="pairing-status">Gerando chave temporária...</p>
   </div>
   <div id="kindle-screen"></div>
 </div>
