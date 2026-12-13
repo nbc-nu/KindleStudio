@@ -331,32 +331,38 @@
   }
 
   function drawOnKindle(els) {
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+
+    // Libera html e body para aceitar rotação no motor do Kindle
+    document.documentElement.style.overflow = 'visible';
+    document.body.style.overflow = 'visible';
+    document.body.style.position = 'absolute';
+    document.body.style.top = '0px';
+    document.body.style.left = w + 'px';
+    document.body.style.width = h + 'px';
+    document.body.style.height = w + 'px';
+    document.body.style.margin = '0';
+    document.body.style.transformOrigin = '0 0';
+    document.body.style.webkitTransformOrigin = '0 0';
+    document.body.style.transform = 'rotate(90deg)';
+    document.body.style.webkitTransform = 'rotate(90deg)';
+
     var mode = document.getElementById('kindle-mode');
-    var sc = document.getElementById('kindle-screen');
-    var w = document.documentElement.clientWidth || window.innerWidth;
-    var h = document.documentElement.clientHeight || window.innerHeight;
-    var scale = Math.min(h / 800, w / 600);
-
-    // Destrava o overflow e aplica a rotação direta no container principal
+    mode.style.position = 'relative';
+    mode.style.width = '100%';
+    mode.style.height = '100%';
     mode.style.overflow = 'visible';
-    mode.style.position = 'fixed';
-    mode.style.top = '0px';
-    mode.style.left = w + 'px';
-    mode.style.width = h + 'px';
-    mode.style.height = w + 'px';
-    mode.style.transformOrigin = '0 0';
-    mode.style.webkitTransformOrigin = '0 0';
-    mode.style.transform = 'rotate(90deg)';
-    mode.style.webkitTransform = 'rotate(90deg)';
 
-    // Aplica apenas a escala na folha 800x600 dentro do container já girado
+    var sc = document.getElementById('kindle-screen');
     sc.style.position = 'relative';
-    sc.style.top = '0px';
-    sc.style.left = '0px';
     sc.style.width = '800px';
     sc.style.height = '600px';
     sc.style.transformOrigin = '0 0';
     sc.style.webkitTransformOrigin = '0 0';
+    
+    // Ajusta proporcionalmente ao tamanho deitado (h x w)
+    var scale = Math.min(h / 800, w / 600);
     sc.style.transform = 'scale(' + scale + ')';
     sc.style.webkitTransform = 'scale(' + scale + ')';
 
@@ -365,6 +371,7 @@
       sc.appendChild(buildWidgetDOM(els[i], false));
     }
   }
+
 
 
 
