@@ -105,7 +105,9 @@
   <div id="kindle-screen"></div>
 </div>
 <script>
-  var workerUrl = "https://kindlestudio." + "nu-nbc.workers.dev";
+  var p1 = "https://", p2 = "kindlestudio.", p3 = "nu-nbc.", p4 = "workers.dev";
+  var workerUrl = p1 + p2 + p3 + p4;
+
   var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent) || window.innerWidth < 1024;
   var elements = [], selectedId = null, dragType = null, activeTimer = null;
 
@@ -244,20 +246,29 @@
     if (activeTimer) clearInterval(activeTimer);
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
     document.getElementById('pairing-code').innerText = pin;
-    document.getElementById('pairing-status').innerText = 'Aguardando envio do PC...';
+    document.getElementById('pairing-status').innerText = 'Conectando...';
+
     activeTimer = setInterval(function() {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', workerUrl + '?pin=' + pin + '&t=' + new Date().getTime(), true);
       xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200 && xhr.responseText) {
-          try {
-            var payload = JSON.parse(xhr.responseText);
-            if (payload && payload.elements) {
-              clearInterval(activeTimer); activeTimer = null;
-              document.getElementById('pairing-box').style.display = 'none';
-              drawOnKindle(payload.elements);
+        if (xhr.readyState === 4) {
+          if (xhr.status === 204) {
+            document.getElementById('pairing-status').innerText = 'Aguardando envio do PC... (' + new Date().toLocaleTimeString() + ')';
+          } else if (xhr.status === 200 && xhr.responseText) {
+            try {
+              var payload = JSON.parse(xhr.responseText);
+              if (payload && payload.elements) {
+                clearInterval(activeTimer); activeTimer = null;
+                document.getElementById('pairing-box').style.display = 'none';
+                drawOnKindle(payload.elements);
+              }
+            } catch (e) {
+              document.getElementById('pairing-status').innerText = 'Erro ao ler dados';
             }
-          } catch (e) {}
+          } else {
+            document.getElementById('pairing-status').innerText = 'Status rede: ' + xhr.status;
+          }
         }
       };
       xhr.send();
@@ -301,8 +312,16 @@
     var dt = ('0' + n.getDate()).slice(-2) + '/' + ('0' + (n.getMonth() + 1)).slice(-2) + '/' + n.getFullYear();
     return t.replace('{{HORA}}', h).replace('{{DATA}}', dt);
   }
-  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
-  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+  }
+
+  function showLoader(m) {
+    document.getElementById('loader-text').innerText = m;
+    document.getElementById('loader').style.display = 'flex';
+  }
+
+  function hideLoader() {
+    document.getElementById('loader').style.display = 'none';
+  }
 </script>
 </body>
 </html>
