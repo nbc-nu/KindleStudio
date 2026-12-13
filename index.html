@@ -28,10 +28,12 @@
   .prop-box input { width: 100%; padding: 7px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
   .workspace { flex: 1; display: flex; align-items: center; justify-content: center; background-color: #eef2f6; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 16px 16px; padding: 20px; overflow: auto; }
   #canvas { width: 800px; height: 600px; min-width: 800px; min-height: 600px; background: #fff; color: #000; position: relative; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,0.08); overflow: hidden; }
-  .widget { position: absolute; cursor: move; border: 1px dashed transparent; padding: 4px; user-select: none; }
-  .widget.selected { border: 1.5px solid #10b981; background: rgba(16,185,129,0.05); }
-  .widget img { display: block; pointer-events: none; }
-  .widget-box { border: 2px solid #000; }
+  .widget { position: absolute; cursor: move; border: 1px dashed transparent; user-select: none; }
+  .widget.selected { border: 1.5px solid #10b981; background: rgba(16,185,129,0.04); }
+  .widget img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+  .widget-box { border: 3px solid #000; }
+  .resizer { width: 14px; height: 14px; background: #10b981; border: 2px solid #fff; border-radius: 50%; position: absolute; right: -7px; bottom: -7px; cursor: nwse-resize; display: none; z-index: 10; }
+  .widget.selected .resizer { display: block; }
   #loader { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.9); z-index: 9999; align-items: center; justify-content: center; }
   .loader-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; text-align: center; width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
   .spinner { width: 32px; height: 32px; border: 3px solid #e5e7eb; border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
@@ -43,8 +45,8 @@
   body.kindle-active #kindle-mode { display: block; }
   #kindle-screen { width: 100%; height: 100%; position: relative; }
   #kindle-screen .widget { border: none !important; background: transparent !important; }
-  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 30px; width: 70%; }
-  #pairing-code { font-size: 56px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; font-family: monospace; }
+  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 30px; width: 75%; }
+  #pairing-code { font-size: 56px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
 </style>
 </head>
 <body>
@@ -53,7 +55,7 @@
 
 <div id="pc-mode">
   <header class="topbar">
-    <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Color</span></div>
+    <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Colorido</span></div>
     <div class="top-actions">
       <button onclick="clearCanvas()">Limpar</button>
       <button onclick="window.location.href='?kindle=1'">👁 Modo Kindle</button>
@@ -72,11 +74,12 @@
         <label class="drag-card"><span>🖼️</span><span>Subir Foto</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
       </div>
       <div id="prop-panel" class="prop-box" style="display:none;">
-        <div class="section-title">Propriedades</div>
+        <div class="section-title">Propriedades (ou puxe o canto)</div>
         <input type="text" id="prop-content" placeholder="Texto" oninput="updateSelected()">
-        <div style="display:flex; gap:8px;">
-          <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
-          <input type="color" id="prop-color" value="#000000" oninput="updateSelected()" style="width:55px; padding:2px; height:34px;">
+        <div style="display:flex; gap:6px;">
+          <input type="number" id="prop-w" placeholder="Largura" oninput="updateSelected()">
+          <input type="number" id="prop-h" placeholder="Altura" oninput="updateSelected()">
+          <input type="color" id="prop-color" value="#000000" oninput="updateSelected()" style="width:50px; padding:2px; height:34px;">
         </div>
         <button class="btn-danger" onclick="deleteSelected()">Remover</button>
       </div>
@@ -88,17 +91,16 @@
 </div>
 
 <div id="kindle-mode">
-  <div id="pairing-box"><h2>AGUARDANDO CONEXÃO</h2><p>Digite o código no PC:</p><div id="pairing-code">...</div><p id="pairing-status">Gerando chave exclusiva...</p></div>
+  <div id="pairing-box"><h2>AGUARDANDO CONEXÃO</h2><p>Digite o código no PC:</p><div id="pairing-code">...</div><p id="pairing-status">Gerando chave única...</p></div>
   <div id="kindle-screen"></div>
 </div>
 <script>
   var isKindle = /Kindle|Silk|kfapwi|kfsowi/i.test(navigator.userAgent) || location.search.indexOf('kindle=1') > -1;
   var elements = [], selectedId = null, dragType = null;
-  var roomPrefix = 'khmi-' + location.hostname.replace(/[^a-z0-9]/gi, '').slice(0, 12) + '-';
 
   (function loadPeerScript() {
     var s = document.createElement('script');
-    s.src = 'https://' + 'unpkg.com' + '/peerjs@1.5.4/dist/peerjs.min.js';
+    s.src = 'https://' + 'https://unpkg.com' + '@1.5.4/dist/peerjs.min.js';
     s.onload = function() {
       if (isKindle) {
         document.body.className = 'kindle-active';
@@ -108,28 +110,22 @@
     document.head.appendChild(s);
   })();
 
-  function genCode() {
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', res = '';
-    for (var i = 0; i < 6; i++) res += chars.charAt(Math.floor(Math.random() * chars.length));
-    return res;
-  }
-
   function onDropCanvas(e) {
     e.preventDefault();
     if (!dragType) return;
     var r = document.getElementById('canvas').getBoundingClientRect();
     var x = Math.round(e.clientX - r.left), y = Math.round(e.clientY - r.top);
-    if (dragType === 'text') createWidget('text', 'Novo Texto', x, y, 28);
-    else if (dragType === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
-    else if (dragType === 'data') createWidget('text', '{{DATA}}', x, y, 26);
-    else if (dragType === 'box') createWidget('box', '', x, y, 200);
+    if (dragType === 'text') createWidget('text', 'Novo Texto', x, y, 220, 32);
+    else if (dragType === 'hora') createWidget('text', '{{HORA}}', x, y, 200, 56);
+    else if (dragType === 'data') createWidget('text', '{{DATA}}', x, y, 180, 28);
+    else if (dragType === 'box') createWidget('box', '', x, y, 240, 150);
     else if (dragType === 'web') captureWebSite(x, y);
     dragType = null;
   }
 
-  function createWidget(type, content, x, y, size) {
+  function createWidget(type, content, x, y, w, h) {
     var id = 'el_' + Date.now();
-    elements.push({ id: id, type: type, content: content, x: x, y: y, size: size, color: '#000000' });
+    elements.push({ id: id, type: type, content: content, x: x, y: y, w: w, h: h, color: '#000000' });
     selectedId = id;
     renderCanvas();
     openProp();
@@ -141,7 +137,7 @@
     var ifr = document.getElementById('preview-iframe');
     ifr.style.display = 'block';
     ifr.src = url;
-    showLoader("Carregando iframe e tirando foto...");
+    showLoader("Carregando iframe e tirando foto colorida...");
 
     var img = new Image();
     img.crossOrigin = "Anonymous";
@@ -150,7 +146,7 @@
       c.width = img.width;
       c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0);
-      createWidget('web', c.toDataURL('image/jpeg', 0.75), x, y, 420);
+      createWidget('web', c.toDataURL('image/jpeg', 0.75), x, y, 450, 320);
       ifr.style.display = 'none';
       ifr.src = 'about:blank';
       hideLoader();
@@ -160,7 +156,7 @@
       hideLoader();
       alert("Erro ao capturar site.");
     };
-    img.src = 'https://' + 'image.thum.io' + '/get/width/760/crop/560/noanimate/' + url;
+    img.src = 'https://' + 'image.thum.io' + '/get/width/800/crop/600/noanimate/' + url;
   }
 
   function addImage(e) {
@@ -171,11 +167,11 @@
       var img = new Image();
       img.onload = function() {
         var c = document.createElement('canvas');
-        var s = Math.min(450 / img.width, 1);
+        var s = Math.min(500 / img.width, 1);
         c.width = img.width * s;
         c.height = img.height * s;
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        createWidget('img', c.toDataURL('image/jpeg', 0.75), 60, 60, c.width);
+        createWidget('img', c.toDataURL('image/jpeg', 0.75), 60, 60, Math.round(c.width), Math.round(c.height));
       };
       img.src = ev.target.result;
     };
@@ -193,27 +189,35 @@
       d.id = el.id;
 
       if (el.type === 'text') {
-        d.style.fontSize = el.size + 'px';
+        d.style.fontSize = el.h + 'px';
         d.style.fontWeight = 'bold';
-        d.style.color = el.color || '#000000';
+        d.style.color = el.color;
         d.innerText = parseVars(el.content);
       } else if (el.type === 'box') {
         d.className += ' widget-box';
-        d.style.borderColor = el.color || '#000000';
-        d.style.width = el.size + 'px';
-        d.style.height = Math.round(el.size * 0.6) + 'px';
+        d.style.borderColor = el.color;
+        d.style.width = el.w + 'px';
+        d.style.height = el.h + 'px';
       } else {
+        d.style.width = el.w + 'px';
+        d.style.height = el.h + 'px';
         var im = document.createElement('img');
         im.src = el.content;
-        im.style.width = el.size + 'px';
         d.appendChild(im);
       }
+
+      var rz = document.createElement('div');
+      rz.className = 'resizer';
+      rz.onmousedown = function(e) { resizeWidget(e, el); };
+      d.appendChild(rz);
+
       d.onmousedown = function(e) { moveWidget(e, el); };
       cv.appendChild(d);
     });
   }
 
   function moveWidget(e, el) {
+    if (e.target.className === 'resizer') return;
     e.stopPropagation();
     selectedId = el.id;
     renderCanvas();
@@ -225,61 +229,51 @@
       var dom = document.getElementById(el.id);
       if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
-    document.onmouseup = function() {
-      document.onmousemove = null;
-      document.onmouseup = null;
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
+  }
+
+  function resizeWidget(e, el) {
+    e.stopPropagation();
+    var sx = e.clientX, sy = e.clientY, sw = el.w, sh = el.h;
+    document.onmousemove = function(ev) {
+      el.w = Math.max(30, sw + (ev.clientX - sx));
+      el.h = Math.max(16, sh + (ev.clientY - sy));
+      renderCanvas();
+      openProp();
     };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function openProp() {
     var el = elements.find(function(i) { return i.id === selectedId; });
     if (!el) return;
     document.getElementById('prop-panel').style.display = 'flex';
-    document.getElementById('prop-content').value = el.type === 'text' ? el.content : 'Imagem/Site';
-    document.getElementById('prop-size').value = el.size;
-    document.getElementById('prop-color').value = el.color || '#000000';
+    document.getElementById('prop-content').value = el.type === 'text' ? el.content : 'Site / Imagem';
+    document.getElementById('prop-w').value = el.w;
+    document.getElementById('prop-h').value = el.h;
+    document.getElementById('prop-color').value = el.color;
   }
 
   function updateSelected() {
     var el = elements.find(function(i) { return i.id === selectedId; });
     if (!el) return;
     if (el.type === 'text') el.content = document.getElementById('prop-content').value;
-    el.size = parseInt(document.getElementById('prop-size').value) || el.size;
+    el.w = parseInt(document.getElementById('prop-w').value) || el.w;
+    el.h = parseInt(document.getElementById('prop-h').value) || el.h;
     el.color = document.getElementById('prop-color').value;
     renderCanvas();
   }
 
-  function deleteSelected() {
-    elements = elements.filter(function(i) { return i.id !== selectedId; });
-    selectedId = null;
-    document.getElementById('prop-panel').style.display = 'none';
-    renderCanvas();
-  }
-
-  function clearCanvas() {
-    elements = [];
-    selectedId = null;
-    document.getElementById('prop-panel').style.display = 'none';
-    renderCanvas();
-  }
-
-  function deselectAll(e) {
-    if (e.target.id === 'canvas') {
-      selectedId = null;
-      document.getElementById('prop-panel').style.display = 'none';
-      renderCanvas();
-    }
-  }
+  function deleteSelected() { elements = elements.filter(function(i) { return i.id !== selectedId; }); selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function clearCanvas() { elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
 
   function initKindleReceiver() {
-    var pin = genCode();
-    var peer = new Peer(roomPrefix + pin);
+    var pin = Math.floor(100000 + Math.random() * 900000).toString();
+    var peer = new Peer('kd-hmi-' + pin);
     peer.on('open', function() {
       document.getElementById('pairing-code').innerText = pin;
-      document.getElementById('pairing-status').innerText = 'Pronto. Expira logo após receber.';
-    });
-    peer.on('error', function(err) {
-      if (err.type === 'unavailable-id') setTimeout(initKindleReceiver, 200);
+      document.getElementById('pairing-status').innerText = 'Pronto. Expira automaticamente após o envio.';
     });
     peer.on('connection', function(conn) {
       conn.on('data', function(data) {
@@ -292,19 +286,20 @@
           d.style.left = el.x + 'px';
           d.style.top = el.y + 'px';
           if (el.type === 'text') {
-            d.style.fontSize = el.size + 'px';
+            d.style.fontSize = el.h + 'px';
             d.style.fontWeight = 'bold';
-            d.style.color = el.color || '#000000';
+            d.style.color = el.color;
             d.innerText = parseVars(el.content);
           } else if (el.type === 'box') {
             d.className += ' widget-box';
-            d.style.borderColor = el.color || '#000000';
-            d.style.width = el.size + 'px';
-            d.style.height = Math.round(el.size * 0.6) + 'px';
+            d.style.borderColor = el.color;
+            d.style.width = el.w + 'px';
+            d.style.height = el.h + 'px';
           } else {
+            d.style.width = el.w + 'px';
+            d.style.height = el.h + 'px';
             var im = document.createElement('img');
             im.src = el.content;
-            im.style.width = el.size + 'px';
             d.appendChild(im);
           }
           sc.appendChild(d);
@@ -313,31 +308,19 @@
         setTimeout(function() { conn.close(); peer.destroy(); }, 500);
       });
     });
+    peer.on('error', function() { setTimeout(initKindleReceiver, 400); });
   }
 
   function sendDirectToKindle() {
-    var pin = prompt("Código de 6 caracteres exibido no Kindle:");
-    if (!pin || pin.trim().length < 4) return;
+    var pin = prompt("Digite o código de 6 dígitos do Kindle:");
+    if (!pin || pin.trim().length !== 6) return;
     showLoader("Conectando ao Kindle...");
     var peer = new Peer();
     peer.on('open', function() {
-      var conn = peer.connect(roomPrefix + pin.trim().toUpperCase(), { reliable: true });
-      var t = setTimeout(function() {
-        hideLoader();
-        peer.destroy();
-        alert("Kindle não encontrado ou código expirado.");
-      }, 8000);
-      conn.on('open', function() {
-        clearTimeout(t);
-        conn.send({ elements: elements });
-      });
-      conn.on('data', function(ack) {
-        if (ack === 'OK') {
-          hideLoader();
-          peer.destroy();
-          alert("Enviado! Conexão encerrada e apagada.");
-        }
-      });
+      var conn = peer.connect('kd-hmi-' + pin.trim(), { reliable: true });
+      var t = setTimeout(function() { hideLoader(); peer.destroy(); alert("Kindle não encontrado ou código expirado."); }, 8000);
+      conn.on('open', function() { clearTimeout(t); conn.send({ elements: elements }); });
+      conn.on('data', function(ack) { if (ack === 'OK') { hideLoader(); peer.destroy(); alert("Enviado! Conexão encerrada."); } });
     });
   }
 
@@ -347,14 +330,8 @@
             .replace('{{DATA}}', n.toLocaleDateString('pt-BR'));
   }
 
-  function showLoader(m) {
-    document.getElementById('loader-text').innerText = m;
-    document.getElementById('loader').style.display = 'flex';
-  }
-
-  function hideLoader() {
-    document.getElementById('loader').style.display = 'none';
-  }
+  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
+  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
 </script>
 </body>
 </html>
