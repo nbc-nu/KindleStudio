@@ -102,17 +102,16 @@
   <button id="back-editor-btn" onclick="location.href=location.pathname">Voltar ao Editor</button>
 </div>
 <script>
+  var workerUrl = "https://kindlestudio.nu-nbc.workers.dev/";
+
   var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent)
                          || window.innerWidth < 1024
                          || location.search.indexOf('kindle=1') > -1;
 
   var elements = [], selectedId = null, dragType = null, activeTimer = null;
-  var relayBase = 'https://' + 'ntfy.sh' + '/kd-hmi-drop-';
 
   window.onload = function() {
-    if (isMobileOrKindle) {
-      activateKindleMode();
-    }
+    if (isMobileOrKindle) activateKindleMode();
   };
 
   function activateKindleMode() {
@@ -156,7 +155,7 @@
       c.width = img.width;
       c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0);
-      createWidget('web', c.toDataURL('image/jpeg', 0.6), x, y, 420);
+      createWidget('web', c.toDataURL('image/jpeg', 0.7), x, y, 420);
       ifr.style.display = 'none';
       ifr.src = 'about:blank';
       hideLoader();
@@ -166,7 +165,8 @@
       hideLoader();
       alert("Não foi possível tirar foto deste site.");
     };
-    img.src = 'https://' + 'image.thum.io' + '/get/width/700/crop/520/noanimate/' + url;
+    var h1 = "https://image.", h2 = "thum.io/get/width/700/crop/520/noanimate/";
+    img.src = h1 + h2 + url;
   }
 
   function addImage(e) {
@@ -177,11 +177,11 @@
       var img = new Image();
       img.onload = function() {
         var c = document.createElement('canvas');
-        var s = Math.min(420 / img.width, 1);
+        var s = Math.min(450 / img.width, 1);
         c.width = img.width * s;
         c.height = img.height * s;
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        createWidget('img', c.toDataURL('image/jpeg', 0.6), 60, 60, c.width);
+        createWidget('img', c.toDataURL('image/jpeg', 0.7), 60, 60, c.width);
       };
       img.src = ev.target.result;
     };
@@ -238,26 +238,18 @@
       var dom = document.getElementById(el.id);
       if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
-    document.onmouseup = function() {
-      document.onmousemove = null;
-      document.onmouseup = null;
-    };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function resizeWidget(e, el) {
     e.stopPropagation();
-    var startX = e.clientX;
-    var startSize = el.size;
+    var startX = e.clientX, startSize = el.size;
     document.onmousemove = function(ev) {
-      var newSize = Math.max(14, Math.min(780, startSize + (ev.clientX - startX)));
-      el.size = Math.round(newSize);
+      el.size = Math.round(Math.max(14, Math.min(780, startSize + (ev.clientX - startX))));
       document.getElementById('prop-size').value = el.size;
       renderCanvas();
     };
-    document.onmouseup = function() {
-      document.onmousemove = null;
-      document.onmouseup = null;
-    };
+    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function openProp() {
@@ -286,8 +278,7 @@
   }
 
   function clearCanvas() {
-    elements = [];
-    selectedId = null;
+    elements = []; selectedId = null;
     document.getElementById('prop-panel').style.display = 'none';
     renderCanvas();
   }
@@ -300,38 +291,26 @@
     }
   }
 
-  // ================= RECEPTOR KINDLE (HTTP PURO COMPATÍVEL COM E-INK) =================
   function initKindleReceiver() {
     if (activeTimer) clearInterval(activeTimer);
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
     document.getElementById('pairing-code').innerText = pin;
-    document.getElementById('pairing-status').innerText = 'Pronto. Expira logo após receber.';
-
-    var topicUrl = relayBase + pin + '/json?poll=1&since=5s';
+    document.getElementById('pairing-status').innerText = 'Aguardando envio do PC...';
 
     activeTimer = setInterval(function() {
       var xhr = new XMLHttpRequest();
-      xhr.open('GET', topicUrl + '&t=' + new Date().getTime(), true);
+      xhr.open('GET', workerUrl + '?pin=' + pin + '&t=' + new Date().getTime(), true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4 && xhr.status === 200 && xhr.responseText) {
-          var lines = xhr.responseText.trim().split('\n');
-          for (var i = 0; i < lines.length; i++) {
-            try {
-              var msg = JSON.parse(lines[i]);
-              if (msg.message) {
-                var payload = JSON.parse(msg.message);
-                if (payload && payload.elements) {
-                  // Para o loop e invalida o código imediatamente
-                  clearInterval(activeTimer);
-                  activeTimer = null;
-                  pin = null;
-                  document.getElementById('pairing-box').style.display = 'none';
-                  drawOnKindle(payload.elements);
-                  return;
-                }
-              }
-            } catch (err) {}
-          }
+          try {
+            var payload = JSON.parse(xhr.responseText);
+            if (payload && payload.elements) {
+              clearInterval(activeTimer);
+              activeTimer = null;
+              document.getElementById('pairing-box').style.display = 'none';
+              drawOnKindle(payload.elements);
+            }
+          } catch (e) {}
         }
       };
       xhr.send();
@@ -344,23 +323,16 @@
     for (var i = 0; i < els.length; i++) {
       var el = els[i], d = document.createElement('div');
       d.className = 'widget';
-      d.style.left = el.x + 'px';
-      d.style.top = el.y + 'px';
+      d.style.left = el.x + 'px'; d.style.top = el.y + 'px';
       if (el.type === 'text') {
-        d.style.fontSize = el.size + 'px';
-        d.style.fontWeight = 'bold';
-        d.style.color = el.color || '#000000';
-        d.innerText = parseVars(el.content);
+        d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
+        d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content);
       } else if (el.type === 'box') {
-        d.className += ' widget-box';
-        d.style.borderColor = el.color || '#000000';
-        d.style.width = el.size + 'px';
-        d.style.height = Math.round(el.size * 0.6) + 'px';
+        d.className += ' widget-box'; d.style.borderColor = el.color || '#000000';
+        d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
       } else {
         d.style.width = el.size + 'px';
-        var im = document.createElement('img');
-        im.src = el.content;
-        d.appendChild(im);
+        var im = document.createElement('img'); im.src = el.content; d.appendChild(im);
       }
       sc.appendChild(d);
     }
@@ -369,18 +341,14 @@
   function sendDirectToKindle() {
     var pin = prompt("Digite o código de 6 dígitos que aparece no Kindle:");
     if (!pin || pin.trim().length !== 6) return;
-    showLoader("Enviando tela para o Kindle (" + pin.trim() + ")...");
-
+    showLoader("Enviando via Cloudflare para o Kindle...");
     var xhr = new XMLHttpRequest();
-    xhr.open('POST', relayBase + pin.trim(), true);
+    xhr.open('POST', workerUrl + '?pin=' + pin.trim(), true);
     xhr.onreadystatechange = function() {
       if (xhr.readyState === 4) {
         hideLoader();
-        if (xhr.status >= 200 && xhr.status < 300) {
-          alert("Enviado! O Kindle já recebeu e encerrou o código.");
-        } else {
-          alert("Erro ao enviar. Verifique a conexão.");
-        }
+        if (xhr.status === 200) alert("Enviado! O Kindle recebeu e apagou os dados do Cloudflare.");
+        else alert("Erro ao enviar: " + xhr.status);
       }
     };
     xhr.send(JSON.stringify({ elements: elements }));
@@ -393,14 +361,8 @@
     return t.replace('{{HORA}}', h).replace('{{DATA}}', dt);
   }
 
-  function showLoader(m) {
-    document.getElementById('loader-text').innerText = m;
-    document.getElementById('loader').style.display = 'flex';
-  }
-
-  function hideLoader() {
-    document.getElementById('loader').style.display = 'none';
-  }
+  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
+  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
 </script>
 </body>
 </html>
