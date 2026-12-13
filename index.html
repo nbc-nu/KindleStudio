@@ -1,34 +1,3 @@
-const memoria = new Map();
-
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
-    const pin = url.searchParams.get("pin");
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type"
-    };
-
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
-    if (!pin) return new Response("Falta PIN", { status: 400, headers: cors });
-
-    if (request.method === "POST") {
-      const body = await request.text();
-      memoria.set(pin, body);
-      return new Response("OK", { headers: cors });
-    }
-
-    if (request.method === "GET") {
-      if (!memoria.has(pin)) return new Response("", { status: 204, headers: cors });
-      const data = memoria.get(pin);
-      memoria.delete(pin);
-      return new Response(data, { headers: { ...cors, "Content-Type": "application/json" } });
-    }
-
-    return new Response("Erro", { status: 405, headers: cors });
-  }
-};
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
