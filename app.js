@@ -1,6 +1,7 @@
 var isKindle = /Kindle|Silk|kfapwi|kfsowi/i.test(navigator.userAgent) || window.location.search.indexOf('kindle=1') > -1;
 var elements = [];
 var selectedId = null;
+var draggedType = null;
 
 window.onload = function() {
   if (isKindle) {
@@ -9,130 +10,76 @@ window.onload = function() {
   }
 };
 
-// ================= MODO KINDLE: RECEBE E AUTO-DESTRÓI A CONEXÃO =================
-function initKindleReceiver() {
-  var pin = Math.floor(1000 + Math.random() * 9000).toString();
-  var peerId = 'kindle-drop-' + pin;
-  var peer = new Peer(peerId);
-
-  peer.on('open', function() {
-    document.getElementById('pairing-code').innerText = pin;
-    document.getElementById('pairing-status').innerText = 'Pronto. O código expira após o envio.';
-  });
-
-  peer.on('connection', function(conn) {
-    document.getElementById('pairing-status').innerText = 'Recebendo dados...';
-    
-    conn.on('data', function(data) {
-      document.getElementById('pairing-box').style.display = 'none';
-      renderKindleScreen(data.elements);
-
-      conn.send('OK');
-      setTimeout(function() {
-        conn.close();
-        peer.destroy();
-      }, 500);
-    });
-  });
-
-  peer.on('error', function() {
-    setTimeout(initKindleReceiver, 500);
-  });
+// ================= DRAG & DROP DA PALETA PARA A FOLHA =================
+function onDragStartPalette(e, type) {
+  draggedType = type;
 }
 
-function renderKindleScreen(els) {
-  var screen = document.getElementById('kindle-screen');
-  screen.innerHTML = '';
-  for (var i = 0; i < els.length; i++) {
-    var el = els[i];
-    var div = document.createElement('div');
-    div.className = 'widget';
-    div.style.left = el.x + 'px';
-    div.style.top = el.y + 'px';
+function onDropCanvas(e) {
+  e.preventDefault();
+  if (!draggedType) return;
+  var rect = document.getElementById('canvas').getBoundingClientRect();
+  var x = Math.round(e.clientX - rect.left);
+  var y = Math.round(e.clientY - rect.top);
 
-    if (el.type === 'text') {
-      div.style.fontSize = el.size + 'px';
-      div.style.fontWeight = 'bold';
-      div.innerText = parseVariables(el.content);
-    } else {
-      var img = document.createElement('img');
-      img.src = el.content;
-      img.style.width = el.size + 'px';
-      div.appendChild(img);
-    }
-    screen.appendChild(div);
+  if (draggedType === 'text') {
+    createWidget('text', 'Digite seu texto', x, y, 28);
+  } else if (draggedType === 'hora') {
+    createWidget('text', '{{HORA}}', x, y, 56);
+  } else if (draggedType === 'data') {
+    createWidget('text', '{{DATA}}', x, y, 26);
+  } else if (draggedType === 'box') {
+    createWidget('box', '', x, y, 220);
+  } else if (draggedType === 'web') {
+    captureWebSite(x, y);
   }
+  draggedType = null;
 }
 
-// ================= MODO PC: ENVIO DIRETO P2P =================
-function sendDirectToKindle() {
-  var pin = prompt("Digite o código de 4 dígitos que aparece na tela do Kindle:");
-  if (!pin || pin.trim().length !== 4) return;
-
-  showLoader("Conectando diretamente ao Kindle (" + pin + ")...");
-
-  var peer = new Peer();
-  peer.on('open', function() {
-    var conn = peer.connect('kindle-drop-' + pin.trim(), { reliable: true });
-
-    var timeout = setTimeout(function() {
-      hideLoader();
-      peer.destroy();
-      alert("Kindle não encontrado ou código já expirado. Atualize a página no Kindle.");
-    }, 8000);
-
-    conn.on('open', function() {
-      clearTimeout(timeout);
-      document.getElementById('loader-text').innerText = "Transferindo página...";
-      conn.send({ elements: elements });
-    });
-
-    conn.on('data', function(ack) {
-      if (ack === 'OK') {
-        hideLoader();
-        peer.destroy();
-        alert("Transferência concluída! A conexão foi encerrada e apagada.");
-      }
-    });
-  });
-}
-
-// ================= FUNÇÕES DO EDITOR (PC) =================
-function addText() {
-  elements.push({ id: 'el_' + Date.now(), type: 'text', content: 'Novo Texto', x: 40, y: 40, size: 28 });
+function createWidget(type, content, x, y, size) {
+  var id = 'el_' + Date.now();
+  elements.push({ id: id, type: type, content: content, x: x, y: y, size: size, weight: 'bold' });
+  selectedId = id;
   renderCanvas();
+  openPropPanel();
 }
 
-function addVar(variable) {
-  elements.push({ id: 'el_' + Date.now(), type: 'text', content: variable, x: 50, y: 100, size: 42 });
-  renderCanvas();
-}
-
-function addWebFrame() {
-  var url = prompt("URL do site (ex: https://wttr.in):", "https://wttr.in");
+// ================= CAPTURA DE SITE COM IFRAME + FOTO =================
+function captureWebSite(x, y) {
+  var url = prompt("Cole a URL do site para capturar (ex: https://wttr.in):", "https://wttr.in");
   if (!url) return;
 
-  showLoader("Carregando site e tirando foto para o Kindle...");
+  var iframe = document.getElementById('preview-iframe');
+  iframe.style.display = 'block';
+  iframe.src = url;
+  showLoader("Carregando iframe e tirando foto para o Kindle...");
+
   var snapUrl = "https://thum.io" + url;
-  
   var img = new Image();
   img.crossOrigin = "Anonymous";
+
   img.onload = function() {
     var c = document.createElement('canvas');
     c.width = img.width;
     c.height = img.height;
     var ctx = c.getContext('2d');
-    ctx.filter = 'grayscale(100%) contrast(150%)';
+    ctx.filter = 'grayscale(100%) contrast(155%)';
     ctx.drawImage(img, 0, 0);
-    
-    var dataUrl = c.toDataURL('image/jpeg', 0.65);
-    elements.push({ id: 'el_' + Date.now(), type: 'web', url: url, content: dataUrl, x: 10, y: 120, size: 580 });
+
+    var id = 'el_' + Date.now();
+    elements.push({ id: id, type: 'web', url: url, content: c.toDataURL('image/jpeg', 0.65), x: x, y: y, size: 420 });
+    selectedId = id;
+    iframe.style.display = 'none';
+    iframe.src = 'about:blank';
     hideLoader();
     renderCanvas();
+    openPropPanel();
   };
+
   img.onerror = function() {
+    iframe.style.display = 'none';
     hideLoader();
-    alert("Não foi possível capturar esse site.");
+    alert("Não foi possível tirar foto deste site.");
   };
   img.src = snapUrl;
 }
@@ -149,16 +96,16 @@ function addImage(e) {
       c.width = img.width * scale;
       c.height = img.height * scale;
       var ctx = c.getContext('2d');
-      ctx.filter = 'grayscale(100%) contrast(140%)';
+      ctx.filter = 'grayscale(100%) contrast(145%)';
       ctx.drawImage(img, 0, 0, c.width, c.height);
-      elements.push({ id: 'el_' + Date.now(), type: 'img', content: c.toDataURL('image/jpeg', 0.65), x: 50, y: 200, size: c.width });
-      renderCanvas();
+      createWidget('img', c.toDataURL('image/jpeg', 0.65), 80, 80, c.width);
     };
     img.src = evt.target.result;
   };
   reader.readAsDataURL(file);
 }
 
+// ================= RENDERIZAÇÃO E ARRASTE NA FOLHA =================
 function renderCanvas() {
   var canvas = document.getElementById('canvas');
   canvas.innerHTML = '';
@@ -171,8 +118,12 @@ function renderCanvas() {
 
     if (el.type === 'text') {
       div.style.fontSize = el.size + 'px';
-      div.style.fontWeight = 'bold';
+      div.style.fontWeight = el.weight || 'bold';
       div.innerText = parseVariables(el.content);
+    } else if (el.type === 'box') {
+      div.className += ' widget-box';
+      div.style.width = el.size + 'px';
+      div.style.height = Math.round(el.size * 0.6) + 'px';
     } else {
       var img = document.createElement('img');
       img.src = el.content;
@@ -180,27 +131,25 @@ function renderCanvas() {
       div.appendChild(img);
     }
 
-    div.onmousedown = function(e) { startDrag(e, el); };
+    div.onmousedown = function(e) { startMoveWidget(e, el); };
     canvas.appendChild(div);
   });
 }
 
-function startDrag(e, el) {
+function startMoveWidget(e, el) {
   e.stopPropagation();
   selectedId = el.id;
-  document.getElementById('prop-panel').style.display = 'block';
-  document.getElementById('prop-content').value = el.type === 'web' ? el.url : el.content;
-  document.getElementById('prop-size').value = el.size;
   renderCanvas();
+  openPropPanel();
 
   var startX = e.clientX - el.x;
   var startY = e.clientY - el.y;
 
   document.onmousemove = function(ev) {
-    el.x = Math.max(0, Math.min(580, ev.clientX - startX));
-    el.y = Math.max(0, Math.min(780, ev.clientY - startY));
-    var domEl = document.getElementById(el.id);
-    if (domEl) { domEl.style.left = el.x + 'px'; domEl.style.top = el.y + 'px'; }
+    el.x = Math.max(0, Math.min(780, ev.clientX - startX));
+    el.y = Math.max(0, Math.min(580, ev.clientY - startY));
+    var dom = document.getElementById(el.id);
+    if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
   };
   document.onmouseup = function() {
     document.onmousemove = null;
@@ -208,28 +157,124 @@ function startDrag(e, el) {
   };
 }
 
-function updateSelected() {
-  var el = elements.find(function(item) { return item.id === selectedId; });
+function openPropPanel() {
+  var el = elements.find(function(i) { return i.id === selectedId; });
   if (!el) return;
-  var val = document.getElementById('prop-content').value;
-  if (el.type === 'text') el.content = val;
+  document.getElementById('prop-panel').style.display = 'flex';
+  document.getElementById('prop-content').value = el.type === 'web' ? el.url : el.content;
+  document.getElementById('prop-size').value = el.size;
+  document.getElementById('prop-weight').value = el.weight || 'bold';
+}
+
+function updateSelected() {
+  var el = elements.find(function(i) { return i.id === selectedId; });
+  if (!el) return;
+  if (el.type === 'text') el.content = document.getElementById('prop-content').value;
   el.size = parseInt(document.getElementById('prop-size').value) || el.size;
+  el.weight = document.getElementById('prop-weight').value;
   renderCanvas();
 }
 
 function deleteSelected() {
-  elements = elements.filter(function(item) { return item.id !== selectedId; });
+  elements = elements.filter(function(i) { return i.id !== selectedId; });
+  selectedId = null;
+  document.getElementById('prop-panel').style.display = 'none';
+  renderCanvas();
+}
+
+function clearCanvas() {
+  elements = [];
   selectedId = null;
   document.getElementById('prop-panel').style.display = 'none';
   renderCanvas();
 }
 
 function deselectAll(e) {
-  if (e.target.id === 'canvas') {
+  if (e.target.id === 'canvas' || e.target.className === 'workspace') {
     selectedId = null;
     document.getElementById('prop-panel').style.display = 'none';
     renderCanvas();
   }
+}
+
+// ================= CONEXÃO TEMPORÁRIA P2P (AUTO-DESTRUTIVA) =================
+function initKindleReceiver() {
+  var pin = Math.floor(1000 + Math.random() * 9000).toString();
+  var peer = new Peer('kindle-drop-' + pin);
+
+  peer.on('open', function() {
+    document.getElementById('pairing-code').innerText = pin;
+    document.getElementById('pairing-status').innerText = 'Pronto. Expira logo após receber.';
+  });
+
+  peer.on('connection', function(conn) {
+    document.getElementById('pairing-status').innerText = 'Recebendo tela...';
+    conn.on('data', function(data) {
+      document.getElementById('pairing-box').style.display = 'none';
+      renderKindleScreen(data.elements);
+      conn.send('OK');
+      setTimeout(function() { conn.close(); peer.destroy(); }, 500);
+    });
+  });
+
+  peer.on('error', function() { setTimeout(initKindleReceiver, 500); });
+}
+
+function renderKindleScreen(els) {
+  var screen = document.getElementById('kindle-screen');
+  screen.innerHTML = '';
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    var div = document.createElement('div');
+    div.className = 'widget';
+    div.style.left = el.x + 'px';
+    div.style.top = el.y + 'px';
+
+    if (el.type === 'text') {
+      div.style.fontSize = el.size + 'px';
+      div.style.fontWeight = el.weight || 'bold';
+      div.innerText = parseVariables(el.content);
+    } else if (el.type === 'box') {
+      div.className += ' widget-box';
+      div.style.width = el.size + 'px';
+      div.style.height = Math.round(el.size * 0.6) + 'px';
+    } else {
+      var img = document.createElement('img');
+      img.src = el.content;
+      img.style.width = el.size + 'px';
+      div.appendChild(img);
+    }
+    screen.appendChild(div);
+  }
+}
+
+function sendDirectToKindle() {
+  var pin = prompt("Digite o código de 4 dígitos exibido no Kindle:");
+  if (!pin || pin.trim().length !== 4) return;
+
+  showLoader("Conectando ao Kindle (" + pin + ")...");
+  var peer = new Peer();
+
+  peer.on('open', function() {
+    var conn = peer.connect('kindle-drop-' + pin.trim(), { reliable: true });
+    var timeout = setTimeout(function() {
+      hideLoader(); peer.destroy();
+      alert("Kindle não encontrado ou código já expirado.");
+    }, 8000);
+
+    conn.on('open', function() {
+      clearTimeout(timeout);
+      document.getElementById('loader-text').innerText = "Enviando layout...";
+      conn.send({ elements: elements });
+    });
+
+    conn.on('data', function(ack) {
+      if (ack === 'OK') {
+        hideLoader(); peer.destroy();
+        alert("Enviado! Conexão encerrada e apagada.");
+      }
+    });
+  });
 }
 
 function parseVariables(text) {
@@ -243,7 +288,6 @@ function showLoader(msg) {
   document.getElementById('loader-text').innerText = msg;
   document.getElementById('loader').style.display = 'flex';
 }
-
 function hideLoader() {
   document.getElementById('loader').style.display = 'none';
 }
