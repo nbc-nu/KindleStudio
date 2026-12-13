@@ -332,15 +332,26 @@
 
   function drawOnKindle(els) {
     var sc = document.getElementById('kindle-screen');
-    var scale = Math.min(window.innerWidth / 800, window.innerHeight / 600);
-    sc.style.position = 'relative'; sc.style.width = '800px'; sc.style.height = '600px';
-    sc.style.transformOrigin = 'top left'; sc.style.webkitTransformOrigin = 'top left';
-    sc.style.transform = 'scale(' + scale + ')'; sc.style.webkitTransform = 'scale(' + scale + ')';
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    var scale = Math.min(h / 800, w / 600);
+
+    sc.style.position = 'fixed';
+    sc.style.top = '0px';
+    sc.style.left = w + 'px';
+    sc.style.width = '800px';
+    sc.style.height = '600px';
+    sc.style.transformOrigin = 'top left';
+    sc.style.webkitTransformOrigin = 'top left';
+    sc.style.transform = 'rotate(90deg) scale(' + scale + ')';
+    sc.style.webkitTransform = 'rotate(90deg) scale(' + scale + ')';
+
     sc.innerHTML = '';
     for (var i = 0; i < els.length; i++) {
       sc.appendChild(buildWidgetDOM(els[i], false));
     }
   }
+
 
   function sendDirectToKindle() {
     var pin = prompt("Digite o código de 6 dígitos que aparece no Kindle:");
