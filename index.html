@@ -170,11 +170,13 @@
   var selectedId = null, dragType = null, activeTimer = null, clockTimer = null, kindlePages = [];
 
   function loadSavedProject() {
+    // Limpa qualquer lixo antigo que tenha ficado salvo no navegador
+    try { localStorage.removeItem('kindle_hmi_backup'); } catch (e) {}
+
     try {
       var params = new URLSearchParams(window.location.search);
       var urlData = params.get('p');
 
-      // Só carrega se existir o parâmetro ?p= na barra de endereços
       if (urlData) {
         var decoded = JSON.parse(decodeURIComponent(escape(atob(urlData))));
         if (decoded && decoded.length > 0) {
@@ -186,9 +188,8 @@
 
   function autoSaveProject() {
     try {
-      // Se a página estiver vazia (1 página sem objetos), limpa a URL
       if (pages.length === 1 && pages[0].elements.length === 0) {
-        if (window.location.search.indexOf('?p=') > -1 && window.history && window.history.replaceState) {
+        if (window.location.search.indexOf('p=') > -1 && window.history && window.history.replaceState) {
           window.history.replaceState(null, '', window.location.pathname);
         }
         return;
