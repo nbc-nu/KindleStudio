@@ -287,32 +287,42 @@
   function showCustomModal(msg) { document.getElementById('modal-msg-text').innerText = parseVars(msg); document.getElementById('custom-modal').style.display = 'block'; }
   function closeModal() { document.getElementById('custom-modal').style.display = 'none'; }
 
-  function startDrag(e, type) { dragType = type; if (e.dataTransfer) e.dataTransfer.setData('text/plain', type); }
+  var wasDragged = false;
+
+  function startDrag(e, type) {
+    dragType = type;
+    wasDragged = true;
+    if (e.dataTransfer) e.dataTransfer.setData('text/plain', type);
+  }
 
   function onDropCanvas(e) {
     e.preventDefault();
     var type = dragType || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
     if (!type) return;
     var r = document.getElementById('canvas').getBoundingClientRect();
-    insertItem(type, Math.max(0, Math.round(e.clientX - r.left)), Math.max(0, Math.round(e.clientY - r.top)));
+    spawnWidget(type, Math.max(0, Math.round(e.clientX - r.left)), Math.max(0, Math.round(e.clientY - r.top)));
     dragType = null;
+    setTimeout(function() { wasDragged = false; }, 150);
   }
 
   function insertItem(type, x, y) {
+    if (wasDragged) {
+      wasDragged = false;
+      return;
+    }
+    spawnWidget(type, x, y);
+  }
+
+  function spawnWidget(type, x, y) {
     if (type === 'text') createWidget('text', 'Novo Texto', x, y, 28);
     else if (type === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
     else if (type === 'data') createWidget('text', '{{DATA}}', x, y, 26);
-    else if (type === 'btn') createWidget('btn', 'Abrir Página 2', x, y, 22);
+    else if (type === 'btn') createWidget('btn', 'Botão', x, y, 22);
     else if (type === 'hr') createWidget('hr', '', x, y, 320);
     else if (type === 'box') createWidget('box', '', x, y, 220);
     else if (type === 'web') captureWebSite(x, y);
   }
 
-  function createWidget(type, content, x, y, size) {
-    var id = 'el_' + Date.now();
-    getElements().push({ id: id, type: type, content: content, action: 'msg', msg: 'Aviso na tela!', targetPage: 0, x: x, y: y, size: size, color: '#000000' });
-    selectedId = id; renderCanvas(); openProp();
-  }
 
   function captureWebSite(x, y) {
     openHtmlDialog("Cole a URL do site:", true, "https://wttr.in", function(url) {
