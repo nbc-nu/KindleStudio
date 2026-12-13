@@ -331,26 +331,41 @@
   }
 
   function drawOnKindle(els) {
+    var mode = document.getElementById('kindle-mode');
     var sc = document.getElementById('kindle-screen');
-    var w = window.innerWidth;
-    var h = window.innerHeight;
+    var w = document.documentElement.clientWidth || window.innerWidth;
+    var h = document.documentElement.clientHeight || window.innerHeight;
     var scale = Math.min(h / 800, w / 600);
 
-    sc.style.position = 'fixed';
+    // Destrava o overflow e aplica a rotação direta no container principal
+    mode.style.overflow = 'visible';
+    mode.style.position = 'fixed';
+    mode.style.top = '0px';
+    mode.style.left = w + 'px';
+    mode.style.width = h + 'px';
+    mode.style.height = w + 'px';
+    mode.style.transformOrigin = '0 0';
+    mode.style.webkitTransformOrigin = '0 0';
+    mode.style.transform = 'rotate(90deg)';
+    mode.style.webkitTransform = 'rotate(90deg)';
+
+    // Aplica apenas a escala na folha 800x600 dentro do container já girado
+    sc.style.position = 'relative';
     sc.style.top = '0px';
-    sc.style.left = w + 'px';
+    sc.style.left = '0px';
     sc.style.width = '800px';
     sc.style.height = '600px';
-    sc.style.transformOrigin = 'top left';
-    sc.style.webkitTransformOrigin = 'top left';
-    sc.style.transform = 'rotate(90deg) scale(' + scale + ')';
-    sc.style.webkitTransform = 'rotate(90deg) scale(' + scale + ')';
+    sc.style.transformOrigin = '0 0';
+    sc.style.webkitTransformOrigin = '0 0';
+    sc.style.transform = 'scale(' + scale + ')';
+    sc.style.webkitTransform = 'scale(' + scale + ')';
 
     sc.innerHTML = '';
     for (var i = 0; i < els.length; i++) {
       sc.appendChild(buildWidgetDOM(els[i], false));
     }
   }
+
 
 
   function sendDirectToKindle() {
