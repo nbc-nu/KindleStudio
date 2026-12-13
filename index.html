@@ -39,32 +39,13 @@
   .spinner { width: 32px; height: 32px; border: 3px solid #e5e7eb; border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
   #preview-iframe { width: 100%; height: 140px; border: 1px solid #e5e7eb; margin-top: 10px; display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* MODO KINDLE DEITADO (90 GRAUS AUTOMÁTICO) */
   body.kindle-active { background: #fff; color: #000; }
   #kindle-mode { display: none; width: 100vw; height: 100vh; position: relative; background: #fff; overflow: hidden; }
   body.kindle-active #pc-mode { display: none; }
   body.kindle-active #kindle-mode { display: block; }
-  
   @media screen and (orientation: portrait) {
     body.kindle-active #kindle-mode {
-      width: 100vh; height: 100vw;
-      position: fixed; top: 0; left: 100vw;
-      transform: rotate(90deg);
-      -webkit-transform: rotate(90deg);
-      transform-origin: top left;
-      -webkit-transform-origin: top left;
-    }
-  }
-
-  #kindle-screen { width: 800px; height: 600px; position: relative; transform-origin: top left; -webkit-transform-origin: top left; }
-  #kindle-screen .widget { border: none !important; background: transparent !important; }
-  #kindle-screen .resize-handle { display: none !important; }
-  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); -webkit-transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 80%; max-width: 480px; }
-  #pairing-code { font-size: 52px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
-</style>
-</head>
-<body>
+      width: 100vh; height: 100vw; position: fixed; top: 0; left: 100vw;<body>
 
 <div id="loader"><div class="loader-card"><div class="spinner"></div><div id="loader-text">Carregando...</div><iframe id="preview-iframe"></iframe></div></div>
 
@@ -78,13 +59,13 @@
   </header>
   <div class="main-layout">
     <aside class="sidebar">
-      <div class="section-title">Arraste para a folha branca</div>
+      <div class="section-title">Arraste ou clique para inserir</div>
       <div class="palette-grid">
-        <div class="drag-card" draggable="true" ondragstart="dragType='text'"><span>T</span><span>Texto</span></div>
-        <div class="drag-card" draggable="true" ondragstart="dragType='hora'"><span>🕒</span><span>{{HORA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="dragType='data'"><span>📅</span><span>{{DATA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="dragType='web'"><span>🌐</span><span>Site / Iframe</span></div>
-        <div class="drag-card" draggable="true" ondragstart="dragType='box'"><span>⬜</span><span>Moldura</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'text')" onclick="insertItem('text',100,100)"><span>T</span><span>Texto</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" onclick="insertItem('hora',100,100)"><span>🕒</span><span>{{HORA}}</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" onclick="insertItem('data',100,160)"><span>📅</span><span>{{DATA}}</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" onclick="insertItem('web',120,120)"><span>🌐</span><span>Site / Iframe</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'box')" onclick="insertItem('box',140,140)"><span>⬜</span><span>Moldura</span></div>
         <label class="drag-card"><span>🖼️</span><span>Subir Foto</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
       </div>
       <div id="prop-panel" class="prop-box" style="display:none;">
@@ -113,12 +94,8 @@
   <div id="kindle-screen"></div>
 </div>
 <script>
-  var workerUrl = "SUA_URL_DO_CLOUDFLARE_WORKER";
-
-  var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent)
-                         || window.innerWidth < 1024
-                         || location.search.indexOf('kindle=1') > -1;
-
+  var workerUrl = "https://kindlestudio.nu-nbc.workers.dev";
+  var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent) || window.innerWidth < 1024;
   var elements = [], selectedId = null, dragType = null, activeTimer = null;
 
   window.onload = function() {
@@ -128,67 +105,59 @@
     }
   };
 
+  function startDrag(e, type) {
+    dragType = type;
+    if (e.dataTransfer) e.dataTransfer.setData('text/plain', type);
+  }
+
   function onDropCanvas(e) {
     e.preventDefault();
-    if (!dragType) return;
+    var type = dragType || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+    if (!type) return;
     var r = document.getElementById('canvas').getBoundingClientRect();
-    var x = Math.round(e.clientX - r.left), y = Math.round(e.clientY - r.top);
-    if (dragType === 'text') createWidget('text', 'Novo Texto', x, y, 28);
-    else if (dragType === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
-    else if (dragType === 'data') createWidget('text', '{{DATA}}', x, y, 26);
-    else if (dragType === 'box') createWidget('box', '', x, y, 220);
-    else if (dragType === 'web') captureWebSite(x, y);
+    insertItem(type, Math.max(0, Math.round(e.clientX - r.left)), Math.max(0, Math.round(e.clientY - r.top)));
     dragType = null;
+  }
+
+  function insertItem(type, x, y) {
+    if (type === 'text') createWidget('text', 'Novo Texto', x, y, 28);
+    else if (type === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
+    else if (type === 'data') createWidget('text', '{{DATA}}', x, y, 26);
+    else if (type === 'box') createWidget('box', '', x, y, 220);
+    else if (type === 'web') captureWebSite(x, y);
   }
 
   function createWidget(type, content, x, y, size) {
     var id = 'el_' + Date.now();
     elements.push({ id: id, type: type, content: content, x: x, y: y, size: size, color: '#000000' });
-    selectedId = id;
-    renderCanvas();
-    openProp();
+    selectedId = id; renderCanvas(); openProp();
   }
 
   function captureWebSite(x, y) {
     var url = prompt("Cole a URL do site:", "https://wttr.in");
     if (!url) return;
     var ifr = document.getElementById('preview-iframe');
-    ifr.style.display = 'block';
-    ifr.src = url;
+    ifr.style.display = 'block'; ifr.src = url;
     showLoader("Carregando iframe e tirando foto...");
-
-    var img = new Image();
-    img.crossOrigin = "Anonymous";
+    var img = new Image(); img.crossOrigin = "Anonymous";
     img.onload = function() {
-      var c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
+      var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0);
       createWidget('web', c.toDataURL('image/jpeg', 0.7), x, y, 420);
-      ifr.style.display = 'none';
-      ifr.src = 'about:blank';
-      hideLoader();
+      ifr.style.display = 'none'; ifr.src = 'about:blank'; hideLoader();
     };
-    img.onerror = function() {
-      ifr.style.display = 'none';
-      hideLoader();
-      alert("Não foi possível tirar foto deste site.");
-    };
-    var h1 = "https://image.", h2 = "thum.io/get/width/700/crop/520/noanimate/";
-    img.src = h1 + h2 + url;
+    img.onerror = function() { ifr.style.display = 'none'; hideLoader(); alert("Erro ao capturar site."); };
+    img.src = "https://image." + "thum.io/get/width/700/crop/520/noanimate/" + url;
   }
 
   function addImage(e) {
-    var f = e.target.files[0];
-    if (!f) return;
+    var f = e.target.files[0]; if (!f) return;
     var rd = new FileReader();
     rd.onload = function(ev) {
       var img = new Image();
       img.onload = function() {
-        var c = document.createElement('canvas');
-        var s = Math.min(450 / img.width, 1);
-        c.width = img.width * s;
-        c.height = img.height * s;
+        var c = document.createElement('canvas'), s = Math.min(450 / img.width, 1);
+        c.width = img.width * s; c.height = img.height * s;
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         createWidget('img', c.toDataURL('image/jpeg', 0.7), 60, 60, c.width);
       };
@@ -198,37 +167,24 @@
   }
 
   function renderCanvas() {
-    var cv = document.getElementById('canvas');
-    cv.innerHTML = '';
+    var cv = document.getElementById('canvas'); cv.innerHTML = '';
     elements.forEach(function(el) {
       var d = document.createElement('div');
       d.className = 'widget' + (el.id === selectedId ? ' selected' : '');
-      d.style.left = el.x + 'px';
-      d.style.top = el.y + 'px';
-      d.id = el.id;
-
+      d.style.left = el.x + 'px'; d.style.top = el.y + 'px'; d.id = el.id;
       if (el.type === 'text') {
-        d.style.fontSize = el.size + 'px';
-        d.style.fontWeight = 'bold';
-        d.style.color = el.color || '#000000';
-        d.innerText = parseVars(el.content);
+        d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
+        d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content);
       } else if (el.type === 'box') {
-        d.className += ' widget-box';
-        d.style.borderColor = el.color || '#000000';
-        d.style.width = el.size + 'px';
-        d.style.height = Math.round(el.size * 0.6) + 'px';
+        d.className += ' widget-box'; d.style.borderColor = el.color || '#000000';
+        d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
       } else {
         d.style.width = el.size + 'px';
-        var im = document.createElement('img');
-        im.src = el.content;
-        d.appendChild(im);
+        var im = document.createElement('img'); im.src = el.content; d.appendChild(im);
       }
-
-      var handle = document.createElement('div');
-      handle.className = 'resize-handle';
+      var handle = document.createElement('div'); handle.className = 'resize-handle';
       handle.onmousedown = function(e) { resizeWidget(e, el); };
       d.appendChild(handle);
-
       d.onmousedown = function(e) { moveWidget(e, el); };
       cv.appendChild(d);
     });
@@ -236,34 +192,26 @@
 
   function moveWidget(e, el) {
     if (e.target.className === 'resize-handle') return;
-    e.stopPropagation();
-    selectedId = el.id;
-    renderCanvas();
-    openProp();
+    e.stopPropagation(); selectedId = el.id; renderCanvas(); openProp();
     var sx = e.clientX - el.x, sy = e.clientY - el.y;
     document.onmousemove = function(ev) {
-      el.x = Math.max(0, Math.min(780, ev.clientX - sx));
-      el.y = Math.max(0, Math.min(580, ev.clientY - sy));
-      var dom = document.getElementById(el.id);
-      if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
+      el.x = Math.max(0, Math.min(780, ev.clientX - sx)); el.y = Math.max(0, Math.min(580, ev.clientY - sy));
+      var dom = document.getElementById(el.id); if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
     document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function resizeWidget(e, el) {
-    e.stopPropagation();
-    var startX = e.clientX, startSize = el.size;
+    e.stopPropagation(); var startX = e.clientX, startSize = el.size;
     document.onmousemove = function(ev) {
       el.size = Math.round(Math.max(14, Math.min(780, startSize + (ev.clientX - startX))));
-      document.getElementById('prop-size').value = el.size;
-      renderCanvas();
+      document.getElementById('prop-size').value = el.size; renderCanvas();
     };
     document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
   }
 
   function openProp() {
-    var el = elements.find(function(i) { return i.id === selectedId; });
-    if (!el) return;
+    var el = elements.find(function(i) { return i.id === selectedId; }); if (!el) return;
     document.getElementById('prop-panel').style.display = 'flex';
     document.getElementById('prop-content').value = el.type === 'text' ? el.content : 'Site / Imagem';
     document.getElementById('prop-size').value = el.size;
@@ -271,41 +219,21 @@
   }
 
   function updateSelected() {
-    var el = elements.find(function(i) { return i.id === selectedId; });
-    if (!el) return;
+    var el = elements.find(function(i) { return i.id === selectedId; }); if (!el) return;
     if (el.type === 'text') el.content = document.getElementById('prop-content').value;
     el.size = parseInt(document.getElementById('prop-size').value) || el.size;
-    el.color = document.getElementById('prop-color').value;
-    renderCanvas();
+    el.color = document.getElementById('prop-color').value; renderCanvas();
   }
 
-  function deleteSelected() {
-    elements = elements.filter(function(i) { return i.id !== selectedId; });
-    selectedId = null;
-    document.getElementById('prop-panel').style.display = 'none';
-    renderCanvas();
-  }
-
-  function clearCanvas() {
-    elements = []; selectedId = null;
-    document.getElementById('prop-panel').style.display = 'none';
-    renderCanvas();
-  }
-
-  function deselectAll(e) {
-    if (e.target.id === 'canvas') {
-      selectedId = null;
-      document.getElementById('prop-panel').style.display = 'none';
-      renderCanvas();
-    }
-  }
+  function deleteSelected() { elements = elements.filter(function(i) { return i.id !== selectedId; }); selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function clearCanvas() { elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
 
   function initKindleReceiver() {
     if (activeTimer) clearInterval(activeTimer);
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
     document.getElementById('pairing-code').innerText = pin;
     document.getElementById('pairing-status').innerText = 'Aguardando envio do PC...';
-
     activeTimer = setInterval(function() {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', workerUrl + '?pin=' + pin + '&t=' + new Date().getTime(), true);
@@ -314,8 +242,7 @@
           try {
             var payload = JSON.parse(xhr.responseText);
             if (payload && payload.elements) {
-              clearInterval(activeTimer);
-              activeTimer = null;
+              clearInterval(activeTimer); activeTimer = null;
               document.getElementById('pairing-box').style.display = 'none';
               drawOnKindle(payload.elements);
             }
@@ -328,28 +255,15 @@
 
   function drawOnKindle(els) {
     var sc = document.getElementById('kindle-screen');
-    // Ajusta automaticamente a escala da folha 800x600 para caber na tela deitada do Kindle
-    var landW = Math.max(window.innerWidth, window.innerHeight);
-    var landH = Math.min(window.innerWidth, window.innerHeight);
-    var scale = Math.min(landW / 800, landH / 600);
-    sc.style.transform = 'scale(' + scale + ')';
-    sc.style.webkitTransform = 'scale(' + scale + ')';
-
+    var scale = Math.min(Math.max(window.innerWidth, window.innerHeight) / 800, Math.min(window.innerWidth, window.innerHeight) / 600);
+    sc.style.transform = 'scale(' + scale + ')'; sc.style.webkitTransform = 'scale(' + scale + ')';
     sc.innerHTML = '';
     for (var i = 0; i < els.length; i++) {
       var el = els[i], d = document.createElement('div');
-      d.className = 'widget';
-      d.style.left = el.x + 'px'; d.style.top = el.y + 'px';
-      if (el.type === 'text') {
-        d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
-        d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content);
-      } else if (el.type === 'box') {
-        d.className += ' widget-box'; d.style.borderColor = el.color || '#000000';
-        d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
-      } else {
-        d.style.width = el.size + 'px';
-        var im = document.createElement('img'); im.src = el.content; d.appendChild(im);
-      }
+      d.className = 'widget'; d.style.left = el.x + 'px'; d.style.top = el.y + 'px';
+      if (el.type === 'text') { d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold'; d.style.color = el.color || '#000000'; d.innerText = parseVars(el.content); }
+      else if (el.type === 'box') { d.className += ' widget-box'; d.style.borderColor = el.color || '#000000'; d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px'; }
+      else { d.style.width = el.size + 'px'; var im = document.createElement('img'); im.src = el.content; d.appendChild(im); }
       sc.appendChild(d);
     }
   }
@@ -357,13 +271,13 @@
   function sendDirectToKindle() {
     var pin = prompt("Digite o código de 6 dígitos que aparece no Kindle:");
     if (!pin || pin.trim().length !== 6) return;
-    showLoader("Enviando via Cloudflare para o Kindle...");
+    showLoader("Enviando para o Kindle...");
     var xhr = new XMLHttpRequest();
     xhr.open('POST', workerUrl + '?pin=' + pin.trim(), true);
     xhr.onreadystatechange = function() {
       if (xhr.readyState === 4) {
         hideLoader();
-        if (xhr.status === 200) alert("Enviado! O Kindle recebeu e apagou os dados do Cloudflare.");
+        if (xhr.status === 200) alert("Enviado! O Kindle recebeu e apagou os dados.");
         else alert("Erro ao enviar: " + xhr.status);
       }
     };
@@ -376,17 +290,20 @@
     var dt = ('0' + n.getDate()).slice(-2) + '/' + ('0' + (n.getMonth() + 1)).slice(-2) + '/' + n.getFullYear();
     return t.replace('{{HORA}}', h).replace('{{DATA}}', dt);
   }
-
-  }
-
-  function showLoader(m) {
-    document.getElementById('loader-text').innerText = m;
-    document.getElementById('loader').style.display = 'flex';
-  }
-
-  function hideLoader() {
-    document.getElementById('loader').style.display = 'none';
-  }
+  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
+  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
 </script>
 </body>
 </html>
+
+      transform: rotate(90deg); -webkit-transform: rotate(90deg);
+      transform-origin: top left; -webkit-transform-origin: top left;
+    }
+  }
+  #kindle-screen { width: 800px; height: 600px; position: relative; transform-origin: top left; -webkit-transform-origin: top left; }
+  #kindle-screen .widget { border: none !important; background: transparent !important; }
+  #kindle-screen .resize-handle { display: none !important; }
+  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); -webkit-transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 80%; max-width: 480px; }
+  #pairing-code { font-size: 52px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
+</style>
+</head>
