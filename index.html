@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kindle Direct Studio</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com"></script>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <div id="loader-text">Carregando...</div>
+</div>
+
+<!-- INTERFACE DO COMPUTADOR -->
+<div id="pc-mode">
+  <div class="sidebar">
+    <h2>Kindle Direct Studio</h2>
+
+    <div>
+      <label>Adicionar na Folha</label>
+      <div class="btn-group">
+        <button onclick="addText()">+ Texto / Variável</button>
+        <button onclick="addWebFrame()">+ Site (Foto)</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Variáveis Rápidas</label>
+      <div class="btn-group">
+        <button onclick="addVar('{{HORA}}')">Hora</button>
+        <button onclick="addVar('{{DATA}}')">Data</button>
+      </div>
+    </div>
+
+    <div>
+      <label>Imagem Local (Converte p/ P&B)</label>
+      <input type="file" accept="image/*" onchange="addImage(event)">
+    </div>
+
+    <div id="prop-panel" style="display:none; border-top:1px solid #444; padding-top:10px;">
+      <label>Editar Elemento</label>
+      <input type="text" id="prop-content" placeholder="Texto ou URL" oninput="updateSelected()">
+      <div class="btn-group" style="margin-top:5px;">
+        <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
+        <button onclick="deleteSelected()" style="background:#a1260d;">Excluir</button>
+      </div>
+    </div>
+
+    <button class="upload-btn" onclick="sendDirectToKindle()">📡 ENVIAR PARA O KINDLE</button>
+    <button onclick="window.location.href='?kindle=1'" style="background:#444;">👁 Simular Tela do Kindle</button>
+  </div>
+
+  <div class="workspace">
+    <div id="canvas" onclick="deselectAll(event)"></div>
+  </div>
+</div>
+
+<!-- INTERFACE DO KINDLE -->
+<div id="kindle-mode">
+  <div id="pairing-box">
+    <h2>AGUARDANDO CONEXÃO</h2>
+    <p>No computador, clique em Enviar e digite o código:</p>
+    <div id="pairing-code">...</div>
+    <p id="pairing-status" style="font-size:12px;">Gerando chave temporária...</p>
+  </div>
+  <div id="kindle-screen"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
