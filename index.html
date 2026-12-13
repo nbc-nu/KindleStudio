@@ -489,6 +489,28 @@
     });
   }
 
+   function getDataBrasil() {
+    var agora = new Date();
+    // Converte o horário atual para UTC e subtrai 3 horas (fuso oficial de Brasília/João Pessoa)
+    var utcMs = agora.getTime() + (agora.getTimezoneOffset() * 60000);
+    return new Date(utcMs - (3 * 3600000));
+  }
+
+  function formatHoraBR(n) {
+    var br = getDataBrasil();
+    var hh = ('0' + br.getHours()).slice(-2);
+    var mm = ('0' + br.getMinutes()).slice(-2);
+    return hh + ':' + mm;
+  }
+
+  function parseVars(t) {
+    var br = getDataBrasil();
+    var h = formatHoraBR(br);
+    var dt = ('0' + br.getDate()).slice(-2) + '/' + ('0' + (br.getMonth() + 1)).slice(-2) + '/' + br.getFullYear();
+    return t.replace(/\{\{HORA\}\}/g, h).replace(/\{\{DATA\}\}/g, dt);
+  }
+
+ 
   function formatHoraBR(n) {
     var hh = ('0' + n.getHours()).slice(-2);
     var mm = ('0' + n.getMinutes()).slice(-2);
