@@ -169,13 +169,67 @@
   var currentPage = 0;
   var selectedId = null, dragType = null, activeTimer = null, clockTimer = null, kindlePages = [];
 
+  function loadSavedProject() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var urlData = params.get('p');
+      var localData = localStorage.getItem('kindle_hmi_backup');
+
+      if (urlData) {
+        var decoded = JSON.parse(decodeURIComponent(escape(atob(urlData))));
+        if (decoded && decoded.length > 0) {
+          pages = decoded;
+          return;
+        }
+      }
+      if (localData) {
+        var parsedLocal = JSON.parse(localData);
+        if (parsedLocal && parsedLocal.length > 0) {
+          pages = parsedLocal;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function autoSaveProject() {
+    try {
+      localStorage.setItem('kindle_hmi_backup', JSON.stringify(pages));
+
+      var lightPages = [];
+      for (var i = 0; i < pages.length; i++) {
+        var cleanEls = [];
+        for (var j = 0; j < pages[i].elements.length; j++) {
+          var el = pages[i].elements[j];
+          var copy = {
+            id: el.id, type: el.type, content: el.content,
+            action: el.action, msg: el.msg, targetPage: el.targetPage,
+            x: el.x, y: el.y, size: el.size, color: el.color
+          };
+          if ((el.type === 'img' || el.type === 'web') && el.content.length > 4000) {
+            copy.content = '';
+          }
+          cleanEls.push(copy);
+        }
+        lightPages.push({ name: pages[i].name, elements: cleanEls });
+      }
+
+      var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(lightPages))));
+      if (encoded.length < 7500 && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '?p=' + encoded);
+      }
+    } catch (e) {}
+  }
+
+ 
   if (isKindleDevice) {
     document.body.className = 'kindle-active';
     initKindleReceiver();
   } else {
+    loadSavedProject();
     renderPageTabs();
+    renderCanvas();
   }
-
+ 
   function renderPageTabs() {
     var bar = document.getElementById('page-tabs');
     bar.innerHTML = '';
@@ -186,6 +240,7 @@
         b.innerText = pages[idx].name;
         b.onclick = function() { switchPage(idx); };
         bar.appendChild(b);
+         autoSaveProject();
       })(i);
     }
     var addBtn = document.createElement('button');
@@ -342,6 +397,7 @@
         d.appendChild(handle);
         d.onmousedown = function(e) { moveWidget(e, el); };
         cv.appendChild(d);
+         autoSaveProject();
       })(els[i]);
     }
   }
