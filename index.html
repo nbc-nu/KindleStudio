@@ -266,12 +266,18 @@
       d.setAttribute('data-tpl', el.content);
       d.innerText = parseVars(el.content);
     } else if (el.type === 'btn') {
-      var b = document.createElement('a');
-      b.href = 'javascript:void(0)';
-      b.className = 'widget-btn'; b.style.fontSize = el.size + 'px';
-      b.style.borderColor = col; b.style.color = col;
+      var b = document.createElement(isPreview ? 'div' : 'a');
+      if (!isPreview) {
+        b.href = 'javascript:void(0)';
+        b.onclick = function() { showCustomModal(el.msg || el.content); return false; };
+      }
+      b.className = 'widget-btn';
+      b.style.fontSize = el.size + 'px';
+      b.style.borderColor = col;
+      b.style.color = col;
       b.setAttribute('data-tpl', el.content);
       b.innerText = parseVars(el.content);
+      d.appendChild(b);
       if (!isPreview) {
         b.onclick = function() { showCustomModal(el.msg || el.content); return false; };
       }
