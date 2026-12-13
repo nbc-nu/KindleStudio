@@ -251,15 +251,25 @@
     rd.onload = function(ev) {
       var img = new Image();
       img.onload = function() {
-        var c = document.createElement('canvas'), s = Math.min(450 / img.width, 1);
-        c.width = img.width * s; c.height = img.height * s;
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        createWidget('img', c.toDataURL('image/jpeg', 0.7), 60, 60, c.width);
+        var c = document.createElement('canvas');
+        var s = Math.min(450 / img.width, 1);
+        c.width = img.width * s;
+        c.height = img.height * s;
+        var ctx = c.getContext('2d');
+        
+        // Pinta o fundo de branco antes para evitar que PNG transparente fique preto
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        createWidget('img', c.toDataURL('image/jpeg', 0.8), 60, 60, c.width);
       };
       img.src = ev.target.result;
     };
     rd.readAsDataURL(f);
+    e.target.value = '';
   }
+
 
   function buildWidgetDOM(el, isPreview) {
     var d = document.createElement('div');
