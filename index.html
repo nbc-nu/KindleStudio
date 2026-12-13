@@ -11,21 +11,23 @@
   .topbar { height: 54px; background: #fff; border-bottom: 1px solid #d1d5db; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: bold; font-size: 16px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; }
-  .badge { background: #f3f4f6; color: #4b5563; font-size: 12px; padding: 3px 8px; border-radius: 12px; border: 1px solid #d1d5db; }
+  .page-bar { display: flex; align-items: center; gap: 6px; background: #f3f4f6; padding: 4px 8px; border-radius: 8px; border: 1px solid #d1d5db; }
+  .page-tab { padding: 4px 10px; border-radius: 5px; font-size: 12px; font-weight: bold; border: none; background: transparent; color: #4b5563; cursor: pointer; }
+  .page-tab.active { background: #10b981; color: #fff; }
   .top-actions { display: flex; gap: 8px; }
   button { padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; border: 1px solid #d1d5db; background: #fff; color: #374151; }
   .btn-primary { background: #10b981; color: #fff; border: none; }
   .btn-danger { background: #fee2e2; color: #b91c1c; border: none; width: 100%; margin-top: 8px; }
   .main-layout { display: flex; flex: 1; height: calc(100vh - 54px); }
-  .sidebar { width: 270px; background: #fff; border-right: 1px solid #d1d5db; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  .sidebar { width: 275px; background: #fff; border-right: 1px solid #d1d5db; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
   .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; color: #6b7280; }
   .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .drag-card { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .drag-card { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: bold; cursor: pointer; }
   .drag-card:hover { border-color: #10b981; background: #ecfdf5; }
-  .drag-card span:first-child { font-size: 19px; }
+  .drag-card span:first-child { font-size: 18px; }
   .prop-box { border-top: 1px solid #d1d5db; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
   .prop-box label { font-size: 11px; font-weight: bold; color: #4b5563; }
-  .prop-box input { width: 100%; padding: 7px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+  .prop-box input, .prop-box select { width: 100%; padding: 7px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; }
   .workspace { flex: 1; display: flex; align-items: center; justify-content: center; background: #eef2f6; padding: 20px; overflow: auto; }
   #canvas { width: 800px; height: 600px; min-width: 800px; min-height: 600px; background: #fff; color: #000; position: relative; border: 2px solid #1f2937; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; }
   .widget { position: absolute; cursor: move; border: 1px dashed transparent; padding: 4px; user-select: none; }
@@ -33,7 +35,7 @@
   .widget img { display: block; pointer-events: none; width: 100%; height: auto; }
   .widget-box { border: 3px solid #000; }
   .widget-hr { border: none; border-top: 3px solid #000; margin: 6px 0; }
-  .widget-btn { padding: 14px 24px; border: 3px solid #000; border-radius: 6px; font-weight: bold; background: #fff; color: #000; display: inline-block; text-decoration: none; cursor: pointer; }
+  .widget-btn { padding: 14px 24px; border: 3px solid #000; border-radius: 6px; font-weight: bold; background: #fff; color: #000; display: inline-block; text-decoration: none; }
   .resize-handle { display: none; position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; background: #10b981; border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; z-index: 10; }
   .widget.selected .resize-handle { display: block; }
   #loader { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.92); z-index: 9999; align-items: center; justify-content: center; }
@@ -86,9 +88,10 @@
 
 <div id="pc-mode">
   <header class="topbar">
-    <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Deitado</span></div>
+    <div class="brand"><span class="dot"></span>Kindle HMI Studio</div>
+    <div class="page-bar" id="page-tabs"></div>
     <div class="top-actions">
-      <button onclick="clearCanvas()">Limpar</button>
+      <button onclick="clearCurrentPage()">Limpar Página</button>
       <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
     </div>
   </header>
@@ -99,7 +102,7 @@
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'text')" onclick="insertItem('text',100,100)"><span>T</span><span>Texto</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" onclick="insertItem('hora',100,100)"><span>🕒</span><span>{{HORA}}</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" onclick="insertItem('data',100,160)"><span>📅</span><span>{{DATA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" onclick="insertItem('btn',120,220)"><span>🔘</span><span>Botão Aviso</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" onclick="insertItem('btn',120,220)"><span>🔘</span><span>Botão Ação</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hr')" onclick="insertItem('hr',80,200)"><span>➖</span><span>Linha &lt;hr&gt;</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'box')" onclick="insertItem('box',140,140)"><span>⬜</span><span>Moldura</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" onclick="insertItem('web',120,120)"><span>🌐</span><span>Site / Iframe</span></div>
@@ -109,10 +112,23 @@
         <div class="section-title">Propriedades do Objeto</div>
         <label>Texto / Rótulo</label>
         <input type="text" id="prop-content" placeholder="Texto" oninput="updateSelected()">
-        <div id="prop-msg-wrap" style="display:none;">
-          <label>Mensagem ao clicar no botão</label>
-          <input type="text" id="prop-msg" placeholder="Ex: Tarefa concluída!" oninput="updateSelected()">
+        
+        <div id="prop-btn-wrap" style="display:none; flex-direction:column; gap:6px;">
+          <label>Ação ao tocar no botão</label>
+          <select id="prop-action" onchange="updateSelected()">
+            <option value="msg">Mostrar Mensagem na Tela</option>
+            <option value="page">Abrir Outra Página</option>
+          </select>
+          <div id="prop-msg-box">
+            <label>Mensagem</label>
+            <input type="text" id="prop-msg" placeholder="Ex: Tarefa concluída!" oninput="updateSelected()">
+          </div>
+          <div id="prop-page-box" style="display:none;">
+            <label>Ir para qual Página?</label>
+            <select id="prop-target-page" onchange="updateSelected()"></select>
+          </div>
         </div>
+
         <label>Tamanho / Largura</label>
         <div style="display:flex; gap:8px;">
           <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
@@ -145,13 +161,55 @@
 <script>
   var p1 = "https://", p2 = "kindlestudio.", p3 = "nu-nbc.", p4 = "workers.dev";
   var workerUrl = p1 + p2 + p3 + p4;
-  var isDesktopPC = (!('ontouchstart' in window)) && (navigator.maxTouchPoints === 0) && (window.innerWidth >= 1024);
 
-  var elements = [], selectedId = null, dragType = null, activeTimer = null, clockTimer = null, lastElements = [];
+  // Detecção corrigida: só ativa modo Kindle se for User-Agent mobile/Kindle ou tela estreita (< 900px)
+  var isKindleDevice = /Kindle|Silk|KF|Android|iPhone|iPad|Mobile|Linux arm/i.test(navigator.userAgent) || window.innerWidth < 900;
 
-  if (!isDesktopPC) {
+  var pages = [ { name: 'Página 1', elements: [] } ];
+  var currentPage = 0;
+  var selectedId = null, dragType = null, activeTimer = null, clockTimer = null, kindlePages = [];
+
+  if (isKindleDevice) {
     document.body.className = 'kindle-active';
     initKindleReceiver();
+  } else {
+    renderPageTabs();
+  }
+
+  function renderPageTabs() {
+    var bar = document.getElementById('page-tabs');
+    bar.innerHTML = '';
+    for (var i = 0; i < pages.length; i++) {
+      (function(idx) {
+        var b = document.createElement('button');
+        b.className = 'page-tab' + (idx === currentPage ? ' active' : '');
+        b.innerText = pages[idx].name;
+        b.onclick = function() { switchPage(idx); };
+        bar.appendChild(b);
+      })(i);
+    }
+    var addBtn = document.createElement('button');
+    addBtn.className = 'page-tab';
+    addBtn.innerText = '+ Página';
+    addBtn.onclick = addNewPage;
+    bar.appendChild(addBtn);
+  }
+
+  function addNewPage() {
+    pages.push({ name: 'Página ' + (pages.length + 1), elements: [] });
+    switchPage(pages.length - 1);
+  }
+
+  function switchPage(idx) {
+    currentPage = idx;
+    selectedId = null;
+    document.getElementById('prop-panel').style.display = 'none';
+    renderPageTabs();
+    renderCanvas();
+  }
+
+  function getElements() {
+    return pages[currentPage].elements;
   }
 
   function openHtmlDialog(title, withInput, defaultVal, onConfirm) {
@@ -159,39 +217,22 @@
     var inp = document.getElementById('dialog-input');
     var cancelBtn = document.getElementById('dialog-cancel');
     if (withInput) {
-      inp.style.display = 'block';
-      inp.value = defaultVal || '';
-      cancelBtn.style.display = 'inline-block';
+      inp.style.display = 'block'; inp.value = defaultVal || ''; cancelBtn.style.display = 'inline-block';
     } else {
-      inp.style.display = 'none';
-      cancelBtn.style.display = 'none';
+      inp.style.display = 'none'; cancelBtn.style.display = 'none';
     }
     document.getElementById('dialog-ok').onclick = function() {
-      var val = inp.value;
-      closeHtmlDialog();
-      if (onConfirm) onConfirm(val);
+      var val = inp.value; closeHtmlDialog(); if (onConfirm) onConfirm(val);
     };
     document.getElementById('html-dialog').style.display = 'flex';
     if (withInput) inp.focus();
   }
 
-  function closeHtmlDialog() {
-    document.getElementById('html-dialog').style.display = 'none';
-  }
+  function closeHtmlDialog() { document.getElementById('html-dialog').style.display = 'none'; }
+  function showCustomModal(msg) { document.getElementById('modal-msg-text').innerText = parseVars(msg); document.getElementById('custom-modal').style.display = 'block'; }
+  function closeModal() { document.getElementById('custom-modal').style.display = 'none'; }
 
-  function showCustomModal(msg) {
-    document.getElementById('modal-msg-text').innerText = parseVars(msg);
-    document.getElementById('custom-modal').style.display = 'block';
-  }
-
-  function closeModal() {
-    document.getElementById('custom-modal').style.display = 'none';
-  }
-
-  function startDrag(e, type) {
-    dragType = type;
-    if (e.dataTransfer) e.dataTransfer.setData('text/plain', type);
-  }
+  function startDrag(e, type) { dragType = type; if (e.dataTransfer) e.dataTransfer.setData('text/plain', type); }
 
   function onDropCanvas(e) {
     e.preventDefault();
@@ -203,18 +244,18 @@
   }
 
   function insertItem(type, x, y) {
-    if (type === 'text') createWidget('text', 'Novo Texto', x, y, 28, '');
-    else if (type === 'hora') createWidget('text', '{{HORA}}', x, y, 54, '');
-    else if (type === 'data') createWidget('text', '{{DATA}}', x, y, 26, '');
-    else if (type === 'btn') createWidget('btn', 'Ver Aviso', x, y, 22, 'Olá! Mensagem exibida na tela.');
-    else if (type === 'hr') createWidget('hr', '', x, y, 320, '');
-    else if (type === 'box') createWidget('box', '', x, y, 220, '');
+    if (type === 'text') createWidget('text', 'Novo Texto', x, y, 28);
+    else if (type === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
+    else if (type === 'data') createWidget('text', '{{DATA}}', x, y, 26);
+    else if (type === 'btn') createWidget('btn', 'Abrir Página 2', x, y, 22);
+    else if (type === 'hr') createWidget('hr', '', x, y, 320);
+    else if (type === 'box') createWidget('box', '', x, y, 220);
     else if (type === 'web') captureWebSite(x, y);
   }
 
-  function createWidget(type, content, x, y, size, msg) {
+  function createWidget(type, content, x, y, size) {
     var id = 'el_' + Date.now();
-    elements.push({ id: id, type: type, content: content, msg: msg || '', x: x, y: y, size: size, color: '#000000' });
+    getElements().push({ id: id, type: type, content: content, action: 'msg', msg: 'Aviso na tela!', targetPage: 0, x: x, y: y, size: size, color: '#000000' });
     selectedId = id; renderCanvas(); openProp();
   }
 
@@ -228,13 +269,10 @@
       img.onload = function() {
         var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
         c.getContext('2d').drawImage(img, 0, 0);
-        createWidget('web', c.toDataURL('image/jpeg', 0.7), x, y, 420, '');
+        createWidget('web', c.toDataURL('image/jpeg', 0.7), x, y, 420);
         ifr.style.display = 'none'; ifr.src = 'about:blank'; hideLoader();
       };
-      img.onerror = function() {
-        ifr.style.display = 'none'; hideLoader();
-        openHtmlDialog("Erro ao capturar imagem deste site.", false);
-      };
+      img.onerror = function() { ifr.style.display = 'none'; hideLoader(); openHtmlDialog("Erro ao capturar site.", false); };
       img.src = "https://image." + "thum.io/get/width/700/crop/520/noanimate/" + url;
     });
   }
@@ -248,7 +286,7 @@
         var c = document.createElement('canvas'), s = Math.min(450 / img.width, 1);
         c.width = img.width * s; c.height = img.height * s;
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        createWidget('img', c.toDataURL('image/jpeg', 0.7), 60, 60, c.width, '');
+        createWidget('img', c.toDataURL('image/jpeg', 0.7), 60, 60, c.width);
       };
       img.src = ev.target.result;
     };
@@ -262,30 +300,27 @@
 
     if (el.type === 'text') {
       d.style.fontSize = el.size + 'px'; d.style.fontWeight = 'bold';
-      d.style.color = col;
-      d.setAttribute('data-tpl', el.content);
-      d.innerText = parseVars(el.content);
+      d.style.color = col; d.setAttribute('data-tpl', el.content); d.innerText = parseVars(el.content);
     } else if (el.type === 'btn') {
+      // No PC cria <div> para não arrastar link; no Kindle cria <a> clicável
       var b = document.createElement(isPreview ? 'div' : 'a');
       if (!isPreview) {
         b.href = 'javascript:void(0)';
-        b.onclick = function() { showCustomModal(el.msg || el.content); return false; };
+        b.onclick = function() {
+          if (el.action === 'page' && kindlePages[el.targetPage]) {
+            drawOnKindle(kindlePages[el.targetPage].elements);
+          } else {
+            showCustomModal(el.msg || el.content);
+          }
+          return false;
+        };
       }
-      b.className = 'widget-btn';
-      b.style.fontSize = el.size + 'px';
-      b.style.borderColor = col;
-      b.style.color = col;
-      b.setAttribute('data-tpl', el.content);
-      b.innerText = parseVars(el.content);
-      d.appendChild(b);
-      if (!isPreview) {
-        b.onclick = function() { showCustomModal(el.msg || el.content); return false; };
-      }
+      b.className = 'widget-btn'; b.style.fontSize = el.size + 'px';
+      b.style.borderColor = col; b.style.color = col; b.setAttribute('data-tpl', el.content); b.innerText = parseVars(el.content);
       d.appendChild(b);
     } else if (el.type === 'hr') {
       var hr = document.createElement('hr');
-      hr.className = 'widget-hr'; hr.style.width = el.size + 'px'; hr.style.borderTopColor = col;
-      d.appendChild(hr);
+      hr.className = 'widget-hr'; hr.style.width = el.size + 'px'; hr.style.borderTopColor = col; d.appendChild(hr);
     } else if (el.type === 'box') {
       d.className += ' widget-box'; d.style.borderColor = col;
       d.style.width = el.size + 'px'; d.style.height = Math.round(el.size * 0.6) + 'px';
@@ -298,7 +333,8 @@
 
   function renderCanvas() {
     var cv = document.getElementById('canvas'); cv.innerHTML = '';
-    for (var i = 0; i < elements.length; i++) {
+    var els = getElements();
+    for (var i = 0; i < els.length; i++) {
       (function(el) {
         var d = buildWidgetDOM(el, true);
         var handle = document.createElement('div'); handle.className = 'resize-handle';
@@ -306,7 +342,7 @@
         d.appendChild(handle);
         d.onmousedown = function(e) { moveWidget(e, el); };
         cv.appendChild(d);
-      })(elements[i]);
+      })(els[i]);
     }
   }
 
@@ -331,34 +367,57 @@
   }
 
   function openProp() {
-    var el = null;
-    for (var i = 0; i < elements.length; i++) { if (elements[i].id === selectedId) el = elements[i]; }
+    var els = getElements(), el = null;
+    for (var i = 0; i < els.length; i++) { if (els[i].id === selectedId) el = els[i]; }
     if (!el) return;
     document.getElementById('prop-panel').style.display = 'flex';
     document.getElementById('prop-content').value = (el.type === 'text' || el.type === 'btn') ? el.content : 'Objeto';
-    document.getElementById('prop-msg-wrap').style.display = (el.type === 'btn') ? 'block' : 'none';
-    document.getElementById('prop-msg').value = el.msg || '';
+    
+    var btnWrap = document.getElementById('prop-btn-wrap');
+    if (el.type === 'btn') {
+      btnWrap.style.display = 'flex';
+      document.getElementById('prop-action').value = el.action || 'msg';
+      document.getElementById('prop-msg').value = el.msg || '';
+      var sel = document.getElementById('prop-target-page');
+      sel.innerHTML = '';
+      for (var p = 0; p < pages.length; p++) {
+        var opt = document.createElement('option'); opt.value = p; opt.innerText = pages[p].name;
+        if (p == el.targetPage) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      document.getElementById('prop-msg-box').style.display = (el.action === 'page') ? 'none' : 'block';
+      document.getElementById('prop-page-box').style.display = (el.action === 'page') ? 'block' : 'none';
+    } else {
+      btnWrap.style.display = 'none';
+    }
     document.getElementById('prop-size').value = el.size;
     document.getElementById('prop-color').value = el.color || '#000000';
   }
 
   function updateSelected() {
-    var el = null;
-    for (var i = 0; i < elements.length; i++) { if (elements[i].id === selectedId) el = elements[i]; }
+    var els = getElements(), el = null;
+    for (var i = 0; i < els.length; i++) { if (els[i].id === selectedId) el = els[i]; }
     if (!el) return;
     if (el.type === 'text' || el.type === 'btn') el.content = document.getElementById('prop-content').value;
-    if (el.type === 'btn') el.msg = document.getElementById('prop-msg').value;
+    if (el.type === 'btn') {
+      el.action = document.getElementById('prop-action').value;
+      el.msg = document.getElementById('prop-msg').value;
+      el.targetPage = parseInt(document.getElementById('prop-target-page').value) || 0;
+      document.getElementById('prop-msg-box').style.display = (el.action === 'page') ? 'none' : 'block';
+      document.getElementById('prop-page-box').style.display = (el.action === 'page') ? 'block' : 'none';
+    }
     el.size = parseInt(document.getElementById('prop-size').value) || el.size;
     el.color = document.getElementById('prop-color').value; renderCanvas();
   }
 
   function deleteSelected() {
-    var next = [];
-    for (var i = 0; i < elements.length; i++) { if (elements[i].id !== selectedId) next.push(elements[i]); }
-    elements = next; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas();
+    var els = getElements(), next = [];
+    for (var i = 0; i < els.length; i++) { if (els[i].id !== selectedId) next.push(els[i]); }
+    pages[currentPage].elements = next; selectedId = null;
+    document.getElementById('prop-panel').style.display = 'none'; renderCanvas();
   }
 
-  function clearCanvas() { elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
+  function clearCurrentPage() { pages[currentPage].elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
   function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
 
   function initKindleReceiver() {
@@ -377,11 +436,11 @@
           } else if (xhr.status === 200 && xhr.responseText) {
             try {
               var payload = JSON.parse(xhr.responseText);
-              if (payload && payload.elements) {
+              if (payload && payload.pages) {
                 clearInterval(activeTimer); activeTimer = null;
                 document.getElementById('pairing-box').style.display = 'none';
-                lastElements = payload.elements;
-                drawOnKindle(lastElements);
+                kindlePages = payload.pages;
+                drawOnKindle(kindlePages[0].elements);
                 if (clockTimer) clearInterval(clockTimer);
                 clockTimer = setInterval(updateKindleVarsOnly, 5000);
               }
@@ -416,17 +475,17 @@
   function sendDirectToKindle() {
     openHtmlDialog("Digite o código de 6 dígitos do Kindle:", true, "", function(pin) {
       if (!pin || pin.trim().length !== 6) return;
-      showLoader("Enviando para o Kindle...");
+      showLoader("Enviando páginas para o Kindle...");
       var xhr = new XMLHttpRequest();
       xhr.open('POST', workerUrl + '?pin=' + pin.trim(), true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           hideLoader();
-          if (xhr.status === 200) openHtmlDialog("Enviado! O Kindle recebeu e apagou os dados.", false);
+          if (xhr.status === 200) openHtmlDialog("Enviado! Todas as páginas foram transferidas.", false);
           else openHtmlDialog("Erro ao enviar: " + xhr.status, false);
         }
       };
-      xhr.send(JSON.stringify({ elements: elements }));
+      xhr.send(JSON.stringify({ pages: pages }));
     });
   }
 
