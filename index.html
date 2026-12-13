@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kindle HMI Studio</title>
+<script src="https://unpkg.com"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
   body { background: #f3f5f8; color: #1f2937; overflow: hidden; }
@@ -28,16 +29,16 @@
   .prop-box input { width: 100%; padding: 7px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
   .workspace { flex: 1; display: flex; align-items: center; justify-content: center; background-color: #eef2f6; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 16px 16px; padding: 20px; overflow: auto; }
   #canvas { width: 800px; height: 600px; min-width: 800px; min-height: 600px; background: #fff; color: #000; position: relative; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,0.08); overflow: hidden; }
-  .widget { position: absolute; cursor: move; border: 1px dashed transparent; user-select: none; }
-  .widget.selected { border: 1.5px solid #10b981; background: rgba(16,185,129,0.04); }
-  .widget img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+  .widget { position: absolute; cursor: move; border: 1px dashed transparent; padding: 4px; user-select: none; }
+  .widget.selected { border: 1.5px solid #10b981; background: rgba(16,185,129,0.05); }
+  .widget img { display: block; pointer-events: none; width: 100%; height: auto; }
   .widget-box { border: 3px solid #000; }
-  .resizer { width: 14px; height: 14px; background: #10b981; border: 2px solid #fff; border-radius: 50%; position: absolute; right: -7px; bottom: -7px; cursor: nwse-resize; display: none; z-index: 10; }
-  .widget.selected .resizer { display: block; }
-  #loader { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.9); z-index: 9999; align-items: center; justify-content: center; }
-  .loader-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; text-align: center; width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+  .resize-handle { display: none; position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; background: #10b981; border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; z-index: 10; }
+  .widget.selected .resize-handle { display: block; }
+  #loader { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.92); z-index: 9999; align-items: center; justify-content: center; }
+  .loader-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; text-align: center; width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
   .spinner { width: 32px; height: 32px; border: 3px solid #e5e7eb; border-top-color: #10b981; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px; }
-  #preview-iframe { width: 100%; height: 130px; border: 1px solid #e5e7eb; margin-top: 10px; display: none; }
+  #preview-iframe { width: 100%; height: 140px; border: 1px solid #e5e7eb; margin-top: 10px; display: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
   body.kindle-active { background: #fff; color: #000; }
   #kindle-mode { display: none; width: 100vw; height: 100vh; position: relative; background: #fff; }
@@ -45,8 +46,10 @@
   body.kindle-active #kindle-mode { display: block; }
   #kindle-screen { width: 100%; height: 100%; position: relative; }
   #kindle-screen .widget { border: none !important; background: transparent !important; }
-  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 30px; width: 75%; }
-  #pairing-code { font-size: 56px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
+  #kindle-screen .resize-handle { display: none !important; }
+  #pairing-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; border: 3px solid #000; padding: 24px; width: 85%; max-width: 500px; }
+  #pairing-code { font-size: 52px; font-weight: bold; letter-spacing: 6px; margin: 12px 0; }
+  #back-editor-btn { position: fixed; bottom: 12px; right: 12px; z-index: 999; opacity: 0.7; }
 </style>
 </head>
 <body>
@@ -55,10 +58,10 @@
 
 <div id="pc-mode">
   <header class="topbar">
-    <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Colorido</span></div>
+    <div class="brand"><span class="dot"></span>Kindle HMI Studio <span class="badge">800 × 600 Deitado</span></div>
     <div class="top-actions">
       <button onclick="clearCanvas()">Limpar</button>
-      <button onclick="window.location.href='?kindle=1'">👁 Modo Kindle</button>
+      <button onclick="activateKindleMode()">👁 Modo Kindle</button>
       <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
     </div>
   </header>
@@ -74,12 +77,11 @@
         <label class="drag-card"><span>🖼️</span><span>Subir Foto</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
       </div>
       <div id="prop-panel" class="prop-box" style="display:none;">
-        <div class="section-title">Propriedades (ou puxe o canto)</div>
+        <div class="section-title">Propriedades (ou arraste a bolinha)</div>
         <input type="text" id="prop-content" placeholder="Texto" oninput="updateSelected()">
-        <div style="display:flex; gap:6px;">
-          <input type="number" id="prop-w" placeholder="Largura" oninput="updateSelected()">
-          <input type="number" id="prop-h" placeholder="Altura" oninput="updateSelected()">
-          <input type="color" id="prop-color" value="#000000" oninput="updateSelected()" style="width:50px; padding:2px; height:34px;">
+        <div style="display:flex; gap:8px;">
+          <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
+          <input type="color" id="prop-color" value="#000000" oninput="updateSelected()" style="width:55px; padding:2px; height:34px;">
         </div>
         <button class="btn-danger" onclick="deleteSelected()">Remover</button>
       </div>
@@ -91,41 +93,49 @@
 </div>
 
 <div id="kindle-mode">
-  <div id="pairing-box"><h2>AGUARDANDO CONEXÃO</h2><p>Digite o código no PC:</p><div id="pairing-code">...</div><p id="pairing-status">Gerando chave única...</p></div>
+  <div id="pairing-box">
+    <h2>AGUARDANDO CONEXÃO</h2>
+    <p>No PC, clique em Upload e digite o código:</p>
+    <div id="pairing-code">...</div>
+    <p id="pairing-status">Iniciando conexão...</p>
+  </div>
   <div id="kindle-screen"></div>
+  <button id="back-editor-btn" onclick="location.href=location.pathname">Voltar ao Editor</button>
 </div>
 <script>
-  var isKindle = /Kindle|Silk|kfapwi|kfsowi/i.test(navigator.userAgent) || location.search.indexOf('kindle=1') > -1;
-  var elements = [], selectedId = null, dragType = null;
+  var isMobileOrKindle = /Mobile|Android|iPhone|iPad|Kindle|Silk|KF|Linux arm/i.test(navigator.userAgent)
+                         || window.innerWidth < 1024
+                         || location.search.indexOf('kindle=1') > -1;
 
-  (function loadPeerScript() {
-    var s = document.createElement('script');
-    s.src = 'https://' + 'https://unpkg.com' + '@1.5.4/dist/peerjs.min.js';
-    s.onload = function() {
-      if (isKindle) {
-        document.body.className = 'kindle-active';
-        initKindleReceiver();
-      }
-    };
-    document.head.appendChild(s);
-  })();
+  var elements = [], selectedId = null, dragType = null, activePeer = null;
+
+  window.onload = function() {
+    if (isMobileOrKindle) {
+      activateKindleMode();
+    }
+  };
+
+  function activateKindleMode() {
+    document.body.className = 'kindle-active';
+    initKindleReceiver();
+  }
 
   function onDropCanvas(e) {
     e.preventDefault();
     if (!dragType) return;
     var r = document.getElementById('canvas').getBoundingClientRect();
     var x = Math.round(e.clientX - r.left), y = Math.round(e.clientY - r.top);
-    if (dragType === 'text') createWidget('text', 'Novo Texto', x, y, 220, 32);
-    else if (dragType === 'hora') createWidget('text', '{{HORA}}', x, y, 200, 56);
-    else if (dragType === 'data') createWidget('text', '{{DATA}}', x, y, 180, 28);
-    else if (dragType === 'box') createWidget('box', '', x, y, 240, 150);
+    if (dragType === 'text') createWidget('text', 'Novo Texto', x, y, 28);
+    else if (dragType === 'hora') createWidget('text', '{{HORA}}', x, y, 54);
+    else if (dragType === 'data') createWidget('text', '{{DATA}}', x, y, 26);
+    else if (dragType === 'box') createWidget('box', '', x, y, 220);
     else if (dragType === 'web') captureWebSite(x, y);
     dragType = null;
   }
 
-  function createWidget(type, content, x, y, w, h) {
+  function createWidget(type, content, x, y, size) {
     var id = 'el_' + Date.now();
-    elements.push({ id: id, type: type, content: content, x: x, y: y, w: w, h: h, color: '#000000' });
+    elements.push({ id: id, type: type, content: content, x: x, y: y, size: size, color: '#000000' });
     selectedId = id;
     renderCanvas();
     openProp();
@@ -137,7 +147,7 @@
     var ifr = document.getElementById('preview-iframe');
     ifr.style.display = 'block';
     ifr.src = url;
-    showLoader("Carregando iframe e tirando foto colorida...");
+    showLoader("Carregando iframe e tirando foto...");
 
     var img = new Image();
     img.crossOrigin = "Anonymous";
@@ -146,7 +156,7 @@
       c.width = img.width;
       c.height = img.height;
       c.getContext('2d').drawImage(img, 0, 0);
-      createWidget('web', c.toDataURL('image/jpeg', 0.75), x, y, 450, 320);
+      createWidget('web', c.toDataURL('image/jpeg', 0.75), x, y, 420);
       ifr.style.display = 'none';
       ifr.src = 'about:blank';
       hideLoader();
@@ -154,9 +164,10 @@
     img.onerror = function() {
       ifr.style.display = 'none';
       hideLoader();
-      alert("Erro ao capturar site.");
+      alert("Não foi possível tirar foto deste site.");
     };
-    img.src = 'https://' + 'image.thum.io' + '/get/width/800/crop/600/noanimate/' + url;
+    var p1 = "https://image.", p2 = "thum.io/get/width/760/crop/560/noanimate/";
+    img.src = p1 + p2 + url;
   }
 
   function addImage(e) {
@@ -167,11 +178,11 @@
       var img = new Image();
       img.onload = function() {
         var c = document.createElement('canvas');
-        var s = Math.min(500 / img.width, 1);
+        var s = Math.min(450 / img.width, 1);
         c.width = img.width * s;
         c.height = img.height * s;
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        createWidget('img', c.toDataURL('image/jpeg', 0.75), 60, 60, Math.round(c.width), Math.round(c.height));
+        createWidget('img', c.toDataURL('image/jpeg', 0.75), 60, 60, c.width);
       };
       img.src = ev.target.result;
     };
@@ -189,27 +200,26 @@
       d.id = el.id;
 
       if (el.type === 'text') {
-        d.style.fontSize = el.h + 'px';
+        d.style.fontSize = el.size + 'px';
         d.style.fontWeight = 'bold';
-        d.style.color = el.color;
+        d.style.color = el.color || '#000000';
         d.innerText = parseVars(el.content);
       } else if (el.type === 'box') {
         d.className += ' widget-box';
-        d.style.borderColor = el.color;
-        d.style.width = el.w + 'px';
-        d.style.height = el.h + 'px';
+        d.style.borderColor = el.color || '#000000';
+        d.style.width = el.size + 'px';
+        d.style.height = Math.round(el.size * 0.6) + 'px';
       } else {
-        d.style.width = el.w + 'px';
-        d.style.height = el.h + 'px';
+        d.style.width = el.size + 'px';
         var im = document.createElement('img');
         im.src = el.content;
         d.appendChild(im);
       }
 
-      var rz = document.createElement('div');
-      rz.className = 'resizer';
-      rz.onmousedown = function(e) { resizeWidget(e, el); };
-      d.appendChild(rz);
+      var handle = document.createElement('div');
+      handle.className = 'resize-handle';
+      handle.onmousedown = function(e) { resizeWidget(e, el); };
+      d.appendChild(handle);
 
       d.onmousedown = function(e) { moveWidget(e, el); };
       cv.appendChild(d);
@@ -217,7 +227,7 @@
   }
 
   function moveWidget(e, el) {
-    if (e.target.className === 'resizer') return;
+    if (e.target.className === 'resize-handle') return;
     e.stopPropagation();
     selectedId = el.id;
     renderCanvas();
@@ -229,19 +239,26 @@
       var dom = document.getElementById(el.id);
       if (dom) { dom.style.left = el.x + 'px'; dom.style.top = el.y + 'px'; }
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
+    document.onmouseup = function() {
+      document.onmousemove = null;
+      document.onmouseup = null;
+    };
   }
 
   function resizeWidget(e, el) {
     e.stopPropagation();
-    var sx = e.clientX, sy = e.clientY, sw = el.w, sh = el.h;
+    var startX = e.clientX;
+    var startSize = el.size;
     document.onmousemove = function(ev) {
-      el.w = Math.max(30, sw + (ev.clientX - sx));
-      el.h = Math.max(16, sh + (ev.clientY - sy));
+      var newSize = Math.max(14, Math.min(780, startSize + (ev.clientX - startX)));
+      el.size = Math.round(newSize);
+      document.getElementById('prop-size').value = el.size;
       renderCanvas();
-      openProp();
     };
-    document.onmouseup = function() { document.onmousemove = null; document.onmouseup = null; };
+    document.onmouseup = function() {
+      document.onmousemove = null;
+      document.onmouseup = null;
+    };
   }
 
   function openProp() {
@@ -249,33 +266,57 @@
     if (!el) return;
     document.getElementById('prop-panel').style.display = 'flex';
     document.getElementById('prop-content').value = el.type === 'text' ? el.content : 'Site / Imagem';
-    document.getElementById('prop-w').value = el.w;
-    document.getElementById('prop-h').value = el.h;
-    document.getElementById('prop-color').value = el.color;
+    document.getElementById('prop-size').value = el.size;
+    document.getElementById('prop-color').value = el.color || '#000000';
   }
 
   function updateSelected() {
     var el = elements.find(function(i) { return i.id === selectedId; });
     if (!el) return;
     if (el.type === 'text') el.content = document.getElementById('prop-content').value;
-    el.w = parseInt(document.getElementById('prop-w').value) || el.w;
-    el.h = parseInt(document.getElementById('prop-h').value) || el.h;
+    el.size = parseInt(document.getElementById('prop-size').value) || el.size;
     el.color = document.getElementById('prop-color').value;
     renderCanvas();
   }
 
-  function deleteSelected() { elements = elements.filter(function(i) { return i.id !== selectedId; }); selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
-  function clearCanvas() { elements = []; selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); }
-  function deselectAll(e) { if (e.target.id === 'canvas') { selectedId = null; document.getElementById('prop-panel').style.display = 'none'; renderCanvas(); } }
+  function deleteSelected() {
+    elements = elements.filter(function(i) { return i.id !== selectedId; });
+    selectedId = null;
+    document.getElementById('prop-panel').style.display = 'none';
+    renderCanvas();
+  }
+
+  function clearCanvas() {
+    elements = [];
+    selectedId = null;
+    document.getElementById('prop-panel').style.display = 'none';
+    renderCanvas();
+  }
+
+  function deselectAll(e) {
+    if (e.target.id === 'canvas') {
+      selectedId = null;
+      document.getElementById('prop-panel').style.display = 'none';
+      renderCanvas();
+    }
+  }
 
   function initKindleReceiver() {
+    if (typeof Peer === 'undefined') {
+      document.getElementById('pairing-status').innerText = 'Erro: biblioteca de rede bloqueada.';
+      return;
+    }
+    if (activePeer) activePeer.destroy();
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
-    var peer = new Peer('kd-hmi-' + pin);
-    peer.on('open', function() {
+    activePeer = new Peer('kd-hmi-' + pin);
+
+    activePeer.on('open', function() {
       document.getElementById('pairing-code').innerText = pin;
-      document.getElementById('pairing-status').innerText = 'Pronto. Expira automaticamente após o envio.';
+      document.getElementById('pairing-status').innerText = 'Pronto. Expira após receber.';
     });
-    peer.on('connection', function(conn) {
+
+    activePeer.on('connection', function(conn) {
+      document.getElementById('pairing-status').innerText = 'Recebendo dados...';
       conn.on('data', function(data) {
         document.getElementById('pairing-box').style.display = 'none';
         var sc = document.getElementById('kindle-screen');
@@ -286,18 +327,17 @@
           d.style.left = el.x + 'px';
           d.style.top = el.y + 'px';
           if (el.type === 'text') {
-            d.style.fontSize = el.h + 'px';
+            d.style.fontSize = el.size + 'px';
             d.style.fontWeight = 'bold';
-            d.style.color = el.color;
+            d.style.color = el.color || '#000000';
             d.innerText = parseVars(el.content);
           } else if (el.type === 'box') {
             d.className += ' widget-box';
-            d.style.borderColor = el.color;
-            d.style.width = el.w + 'px';
-            d.style.height = el.h + 'px';
+            d.style.borderColor = el.color || '#000000';
+            d.style.width = el.size + 'px';
+            d.style.height = Math.round(el.size * 0.6) + 'px';
           } else {
-            d.style.width = el.w + 'px';
-            d.style.height = el.h + 'px';
+            d.style.width = el.size + 'px';
             var im = document.createElement('img');
             im.src = el.content;
             d.appendChild(im);
@@ -305,22 +345,42 @@
           sc.appendChild(d);
         }
         conn.send('OK');
-        setTimeout(function() { conn.close(); peer.destroy(); }, 500);
+        setTimeout(function() { conn.close(); activePeer.destroy(); }, 500);
       });
     });
-    peer.on('error', function() { setTimeout(initKindleReceiver, 400); });
+
+    activePeer.on('error', function() {
+      setTimeout(initKindleReceiver, 800);
+    });
   }
 
   function sendDirectToKindle() {
-    var pin = prompt("Digite o código de 6 dígitos do Kindle:");
+    if (typeof Peer === 'undefined') {
+      alert("Biblioteca de rede não carregou. Atualize a página.");
+      return;
+    }
+    var pin = prompt("Digite o código de 6 dígitos que aparece no Kindle/Mobile:");
     if (!pin || pin.trim().length !== 6) return;
     showLoader("Conectando ao Kindle...");
     var peer = new Peer();
     peer.on('open', function() {
       var conn = peer.connect('kd-hmi-' + pin.trim(), { reliable: true });
-      var t = setTimeout(function() { hideLoader(); peer.destroy(); alert("Kindle não encontrado ou código expirado."); }, 8000);
-      conn.on('open', function() { clearTimeout(t); conn.send({ elements: elements }); });
-      conn.on('data', function(ack) { if (ack === 'OK') { hideLoader(); peer.destroy(); alert("Enviado! Conexão encerrada."); } });
+      var t = setTimeout(function() {
+        hideLoader();
+        peer.destroy();
+        alert("Aparelho não encontrado ou código expirado.");
+      }, 9000);
+      conn.on('open', function() {
+        clearTimeout(t);
+        conn.send({ elements: elements });
+      });
+      conn.on('data', function(ack) {
+        if (ack === 'OK') {
+          hideLoader();
+          peer.destroy();
+          alert("Enviado! Conexão encerrada e apagada.");
+        }
+      });
     });
   }
 
@@ -330,8 +390,13 @@
             .replace('{{DATA}}', n.toLocaleDateString('pt-BR'));
   }
 
-  function showLoader(m) { document.getElementById('loader-text').innerText = m; document.getElementById('loader').style.display = 'flex'; }
-  function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+  function showLoader(m) {
+    document.getElementById('loader').style.display = 'flex';
+  }
+
+  function hideLoader() {
+    document.getElementById('loader').style.display = 'none';
+  }
 </script>
 </body>
 </html>
