@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kindle HMI Studio</title>
+<title>KindleStudio</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
   html, body { width: 100%; height: 100%; background: #eef2f6; color: #1f2937; overflow: hidden; }
@@ -75,60 +75,60 @@
     <input type="text" id="dialog-input" class="dialog-input" style="display:none;">
     <div class="dialog-btns">
       <button id="dialog-cancel" onclick="closeHtmlDialog()">Cancelar</button>
-      <button id="dialog-ok" class="btn-primary">Confirmar</button>
+      <button id="dialog-ok" class="btn-primary">OK</button>
     </div>
   </div>
 </div>
 
 <div id="pc-mode">
   <header class="topbar">
-    <div class="brand"><span class="dot"></span>Kindle HMI Studio</div>
+    <div class="brand"><span class="dot"></span>KindleStudio</div>
     <div class="page-bar" id="page-tabs"></div>
     <div class="top-actions">
-      <button onclick="downloadKsFile()">💾 Baixar .ks</button>
-      <label class="btn-file">📂 Abrir .ks<input type="file" accept=".ks,.json,.txt" hidden onchange="uploadKsFile(event)"></label>
+      <button onclick="downloadKsFile()">💾 Salvar</button>
+      <label class="btn-file">📂 Abrir<input type="file" accept=".ks,.json,.txt" hidden onchange="uploadKsFile(event)"></label>
       <button onclick="clearCurrentPage()">Limpar Página</button>
-      <button class="btn-primary" onclick="sendDirectToKindle()">📡 Upload para Kindle</button>
+      <button class="btn-primary" onclick="sendDirectToKindle()">📡 Fazer Upload</button>
     </div>
   </header>
     <div class="main-layout">
     <aside class="sidebar">
-      <div class="section-title">Arraste ou clique para inserir objeto</div>
+      <div class="section-title">Arraste um item para a pagina</div>
       <div class="palette-grid">
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'text')" ondragend="endDrag()" onclick="clickInsert('text',100,100)"><span>T</span><span>Texto</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" ondragend="endDrag()" onclick="clickInsert('hora',100,100)"><span>🕒</span><span>{{HORA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" ondragend="endDrag()" onclick="clickInsert('data',100,160)"><span>📅</span><span>{{DATA}}</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" ondragend="endDrag()" onclick="clickInsert('btn',120,220)"><span>🔘</span><span>Botão Ação</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hr')" ondragend="endDrag()" onclick="clickInsert('hr',80,200)"><span>➖</span><span>Linha &lt;hr&gt;</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hora')" ondragend="endDrag()" onclick="clickInsert('hora',100,100)"><span>🕒</span><span>HORA</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'data')" ondragend="endDrag()" onclick="clickInsert('data',100,160)"><span>📅</span><span>DATA</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'btn')" ondragend="endDrag()" onclick="clickInsert('btn',120,220)"><span>🔘</span><span>Botão</span></div>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'hr')" ondragend="endDrag()" onclick="clickInsert('hr',80,200)"><span>➖</span><span>Divisoria</span></div>
         <div class="drag-card" draggable="true" ondragstart="startDrag(event,'box')" ondragend="endDrag()" onclick="clickInsert('box',140,140)"><span>⬜</span><span>Moldura</span></div>
-        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" ondragend="endDrag()" onclick="clickInsert('web',120,120)"><span>🌐</span><span>Site / Iframe</span></div>
-        <label class="drag-card"><span>🖼️</span><span>Subir Foto</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
+        <div class="drag-card" draggable="true" ondragstart="startDrag(event,'web')" ondragend="endDrag()" onclick="clickInsert('web',120,120)"><span>🌐</span><span>Página Web</span></div>
+        <label class="drag-card"><span>🖼️</span><span>Imagem</span><input type="file" accept="image/*" hidden onchange="addImage(event)"></label>
       </div>
       <div id="prop-panel" class="prop-box" style="display:none;">
-        <div class="section-title">Propriedades do Objeto</div>
-        <label>Texto / Rótulo</label>
+        <div class="section-title">Propriedades:</div>
+        <label>Texto</label>
         <input type="text" id="prop-content" placeholder="Texto" oninput="updateSelected()">
         <div id="prop-btn-wrap" style="display:none; flex-direction:column; gap:6px;">
-          <label>Ação ao tocar no botão</label>
+          <label>Quando tocar no objeto</label>
           <select id="prop-action" onchange="updateSelected()">
-            <option value="msg">Mostrar Mensagem na Tela</option>
-            <option value="page">Abrir Outra Página</option>
+            <option value="msg">Exibir mensagem</option>
+            <option value="page">Abrir página</option>
           </select>
           <div id="prop-msg-box">
             <label>Mensagem</label>
-            <input type="text" id="prop-msg" placeholder="Ex: Tarefa concluída!" oninput="updateSelected()">
+            <input type="text" id="prop-msg" placeholder="Mensagem..." oninput="updateSelected()">
           </div>
           <div id="prop-page-box" style="display:none;">
-            <label>Ir para qual Página?</label>
+            <label>Pagina para ir:</label>
             <select id="prop-target-page" onchange="updateSelected()"></select>
           </div>
         </div>
-        <label>Tamanho / Largura</label>
+        <label>Tamanho</label>
         <div style="display:flex; gap:8px;">
           <input type="number" id="prop-size" placeholder="Tamanho" oninput="updateSelected()">
           <input type="color" id="prop-color" value="#000000" oninput="updateSelected()" style="width:55px; padding:2px; height:34px;">
         </div>
-        <button class="btn-danger" onclick="deleteSelected()">Remover Objeto</button>
+        <button class="btn-danger" onclick="deleteSelected()">Apagar</button>
       </div>
     </aside>
     <main class="workspace" onclick="deselectAll(event)">
@@ -140,10 +140,10 @@
 
 <div id="kindle-mode">
   <div id="pairing-box">
-    <h2>AGUARDANDO CONEXÃO</h2>
-    <p>No PC, clique em Upload e digite o código:</p>
+    <h2>KindleStudio</h2>
+    <p>No seu computador, digite o codigo:</p>
     <div id="pairing-code">...</div>
-    <p id="pairing-status">Aguardando envio...</p>
+    <p id="pairing-status">Aguardando...</p>
   </div>
   <div id="kindle-screen"></div>
   <div id="custom-modal">
@@ -440,7 +440,7 @@
           renderCanvas();
           openHtmlDialog("Projeto '" + file.name + "' carregado!", false);
         } else {
-          openHtmlDialog("Arquivo .ks vazio ou inválido.", false);
+          openHtmlDialog("Não foi possivel ler o arquivo.", false);
         }
       } catch (err) {
         openHtmlDialog("Erro ao ler arquivo: " + err.message, false);
@@ -454,13 +454,13 @@
     if (activeTimer) clearInterval(activeTimer);
     var pin = Math.floor(100000 + Math.random() * 900000).toString();
     document.getElementById('pairing-code').innerText = pin;
-    document.getElementById('pairing-status').innerText = 'Aguardando envio do PC...';
+    document.getElementById('pairing-status').innerText = 'Aguardando...';
     activeTimer = setInterval(function() {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', workerUrl + '?pin=' + pin + '&t=' + new Date().getTime(), true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
-          if (xhr.status === 204) document.getElementById('pairing-status').innerText = 'Aguardando envio... (' + formatHoraBR() + ')';
+          if (xhr.status === 204) document.getElementById('pairing-status').innerText = 'Aguardando... (' + formatHoraBR() + ')';
           else if (xhr.status === 200 && xhr.responseText) {
             try {
               var payload = JSON.parse(xhr.responseText);
@@ -501,15 +501,15 @@
   }
 
   function sendDirectToKindle() {
-    openHtmlDialog("Digite o código de 6 dígitos do Kindle:", true, "", function(pin) {
+    openHtmlDialog("Digite o codigo de 6 digitos:", true, "", function(pin) {
       if (!pin || pin.trim().length !== 6) return;
-      showLoader("Enviando páginas para o Kindle...");
+      showLoader("Fazendo Upload. Não coloque informações pessoais para o Upload.");
       var xhr = new XMLHttpRequest();
       xhr.open('POST', workerUrl + '?pin=' + pin.trim(), true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4) {
           hideLoader();
-          if (xhr.status === 200) openHtmlDialog("Enviado! Todas as páginas foram transferidas.", false);
+          if (xhr.status === 200) openHtmlDialog("Upload concluido!", false);
           else openHtmlDialog("Erro ao enviar: " + xhr.status, false);
         }
       };
